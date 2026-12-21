@@ -2,7 +2,7 @@
 
 ## GPU driver selection
 
-The Android launcher offers **System** and **Custom**. Custom packages use the AdrenoTools package format (meta.json plus the library named by libraryName). Import a ZIP from trusted sources only: a Vulkan driver is native code running inside the game process.
+The Android launcher offers **System**, **Custom**, and **Import**. Import accepts an AdrenoTools ZIP/ADPKG (meta.json plus the library named by libraryName) or a standalone ARM64 Vulkan shared-library (.so). A raw .so is supported only when it is self-contained; use a ZIP when the driver needs companion libraries. The selected package name, version and library filename are shown in the launcher. Import validates ELF64/AArch64 shared-object headers and the Android minApi declared in ZIP metadata, extracts into app-private storage, and replaces the previous driver only after validation succeeds. Import ZIPs from trusted sources only: a Vulkan driver is native code running inside the game process.
 
 The NDK dependency build compiles libadrenotools and its linker hooks and packages them in lib/arm64-v8a. android_main.cpp opens the selected driver before the RSX backend creates its Vulkan instance. The toolkit patch passes the AdrenoTools-created Vulkan loader handle directly to rsx_vulkan_backend.c. If the package, runtime or loader fails, the game keeps the System driver.
 
@@ -31,7 +31,7 @@ Animated or guest-rendered/re-written texture data bypasses the disk cache. Vulk
 
 ## CPU and Vulkan diagnostics
 
-The native Android log (logs/last_run_err.txt) includes:
+The native Android log (logs/last_run_err.txt) includes, and the in-game HUD displays live presented-frame FPS even when a physical gamepad hides the touch controls:
 - [profile]: presented FPS, process CPU load and process CPU milliseconds per presented frame;
 - [ppu profile]: top six threads by CPU time per second (TID and Linux thread name), useful for identifying PPU/SPU worker saturation;
 - [vulkan]: actual Vulkan physical-device name, API version, driver version and selected driver path;
