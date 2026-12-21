@@ -214,9 +214,10 @@ final class DriverManager {
                 at += n;
             }
         }
+        int type = (h[16] & 0xff) | ((h[17] & 0xff) << 8);
         int machine = (h[18] & 0xff) | ((h[19] & 0xff) << 8);
         return h[0] == 0x7f && h[1] == 'E' && h[2] == 'L' && h[3] == 'F'
-                && h[4] == 2 && h[5] == 1 && machine == 183;
+                && h[4] == 2 && h[5] == 1 && type == 3 && machine == 183;
     }
     static String libraryName(Context c) {
         try { return new JSONObject(read(new File(root(c), "meta.json"))).optString("libraryName", ""); }
