@@ -72,13 +72,26 @@ public class LauncherActivity extends Activity {
         if (request == SetupScreen.PICK && setup != null)
             setup.picked(result == RESULT_OK && data != null ? data.getData() : null);
         if (request == PICK_DRIVER && result == RESULT_OK && data != null && data.getData() != null) {
-            try {
-                DriverManager.install(this, data.getData());
-                if (screen != null) screen.driverImported();
-            } catch (Exception e) {
-                new android.app.AlertDialog.Builder(this).setTitle("Driver import failed")
-                        .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
-            }
+            final android.net.Uri uri = data.getData();
+            final ProgressDialog dialog = new ProgressDialog(this);
+            dialog.setTitle("Importing GPU driver");
+            dialog.setMessage("Validating and extracting AdrenoTools package...");
+            dialog.setIndeterminate(true);
+            dialog.setCancelable(false);
+            dialog.show();
+            new Thread(() -> {
+                String error = null;
+                try { DriverManager.install(LauncherActivity.this, uri); }
+                catch (Exception e) { error = e.getMessage(); }
+                final String failure = error;
+                runOnUiThread(() -> {
+                    dialog.dismiss();
+                    if (failure != null) {
+                        new android.app.AlertDialog.Builder(LauncherActivity.this).setTitle("Driver import failed")
+                                .setMessage(failure).setPositiveButton("OK", null).show();
+                    } else if (screen != null) screen.driverImported();
+                });
+            }, "DriverImport").start();
         }
     }
 
