@@ -40,7 +40,9 @@ jobs:
       - name: Validate Android toolkit patches
         run: |
           python3 -m py_compile android/patch_toolkit_android.py
-          git clone --depth 1 https://github.com/sp00nznet/ps3recomp.git "$RUNNER_TEMP/ps3recomp"
+          git clone https://github.com/sp00nznet/ps3recomp.git "$RUNNER_TEMP/ps3recomp"
+          git -C "$RUNNER_TEMP/ps3recomp" checkout --detach 4e8f3ca87a3e1d87bb83b8b7e9348fe2685cd514
+          git -C "$RUNNER_TEMP/ps3recomp" -c core.autocrlf=input apply --whitespace=nowarn patches/ps3recomp-local.patch
           python3 android/patch_toolkit_android.py "$RUNNER_TEMP/ps3recomp"
       - name: Install Ninja
         run: |
