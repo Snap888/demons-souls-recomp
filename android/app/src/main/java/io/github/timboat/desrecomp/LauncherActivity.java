@@ -285,7 +285,7 @@ public class LauncherActivity extends Activity {
             if (!haveGame || !haveLib) return;
             save();
             if (GameStorage.isPrivateSelected(LauncherActivity.this)
-                    && !new File(getFilesDir(), "game/PS3_GAME/USRDIR/EBOOT.elf").isFile()) {
+                    && !GameStorage.isMigrationComplete(LauncherActivity.this)) {
                 final ProgressDialog dialog = new ProgressDialog(LauncherActivity.this);
                 dialog.setTitle("Moving game files");
                 dialog.setMessage("Copying into private app storage. Keep the app open; this may take several minutes.");
