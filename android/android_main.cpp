@@ -78,6 +78,8 @@ void mkdirs(const std::string& dir) {
 
 bool exists(const std::string& p) { struct stat st; return stat(p.c_str(), &st) == 0; }
 
+static void* g_adreno_vk_lib = nullptr;
+
 void init_adrenotools(const std::string& internalPath) {
     const char* selected = getenv("DES_GPU_DRIVER");
     if (!selected || strcmp(selected, "custom") != 0) {
@@ -106,7 +108,7 @@ void init_adrenotools(const std::string& internalPath) {
     void* vk = open_vk(RTLD_NOW | RTLD_LOCAL, 1 /* ADRENOTOOLS_DRIVER_CUSTOM */, temp.c_str(),
                        hookDir, driverDir, driverName, redirect.c_str(), &mapping);
     if (!vk) fprintf(stderr, "[vulkan] AdrenoTools failed to open custom driver; using system Vulkan\n");
-    else fprintf(stderr, "[vulkan] AdrenoTools custom driver initialized: %s\n", driverName);
+    else { g_adreno_vk_lib = vk; fprintf(stderr, "[vulkan] AdrenoTools custom driver initialized: %s\n", driverName); }
 }
 
 // des.ini: KEY=VALUE per line, applied before the defaults (which never overwrite what it set).
@@ -158,6 +160,12 @@ void rss_kb(long* hwm, long* rss) {
 }
 
 void vulkan_probe() {
+    void* lib = g_adreno_vk_lib ? g_adreno_vk_lib : dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+    if (!lib) { fprintf(stderr, "[vulkan] loader unavailable: %s\n", dlerror()); return; }
+    auto gipa = (PFN_vkGetInstanceProcAddr)dlsym(lib, "vkGetInstanceProcAddr");
+    if (!gipa) { fprintf(stderr, "[vulkan] vkGetInstanceProcAddr missing\n"); return; }
+    auto create = (PFN_vkCreateInstance)gipa(VK_NULL_HANDLE, "vkCreateInstance");
+    if (!create) { fprintf(stderr, "[vulkan] vkCreateInstance missing\n"); return; }
     VkApplicationInfo app{};
     app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
     app.pApplicationName = "DemonsSoulsRecomp";
@@ -166,22 +174,25 @@ void vulkan_probe() {
     ci.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     ci.pApplicationInfo = &app;
     VkInstance instance = VK_NULL_HANDLE;
-    VkResult rc = vkCreateInstance(&ci, nullptr, &instance);
-    if (rc != VK_SUCCESS) { fprintf(stderr, "[vulkan] probe instance failed: %d\\n", rc); return; }
+    VkResult rc = create(&ci, nullptr, &instance);
+    if (rc != VK_SUCCESS) { fprintf(stderr, "[vulkan] probe instance failed: %d\n", rc); return; }
+    auto enumerate = (PFN_vkEnumeratePhysicalDevices)gipa(instance, "vkEnumeratePhysicalDevices");
+    auto properties = (PFN_vkGetPhysicalDeviceProperties)gipa(instance, "vkGetPhysicalDeviceProperties");
+    auto destroy = (PFN_vkDestroyInstance)gipa(instance, "vkDestroyInstance");
     uint32_t count = 0;
-    rc = vkEnumeratePhysicalDevices(instance, &count, nullptr);
-    if (rc == VK_SUCCESS && count) {
+    if (enumerate && properties && enumerate(instance, &count, nullptr) == VK_SUCCESS && count) {
         std::vector<VkPhysicalDevice> devices(count);
-        vkEnumeratePhysicalDevices(instance, &count, devices.data());
+        enumerate(instance, &count, devices.data());
         for (uint32_t i = 0; i < count; ++i) {
             VkPhysicalDeviceProperties p{};
-            vkGetPhysicalDeviceProperties(devices[i], &p);
-            fprintf(stderr, "[vulkan] device=%s api=%u.%u.%u driverVersion=%u vendor=0x%04x device=0x%04x\\n",
+            properties(devices[i], &p);
+            fprintf(stderr, "[vulkan] device=%s api=%u.%u.%u driverVersion=%u vendor=0x%04x device=0x%04x\n",
                     p.deviceName, VK_VERSION_MAJOR(p.apiVersion), VK_VERSION_MINOR(p.apiVersion),
                     VK_VERSION_PATCH(p.apiVersion), p.driverVersion, p.vendorID, p.deviceID);
         }
-    } else fprintf(stderr, "[vulkan] no physical devices (result=%d count=%u)\\n", rc, count);
-    vkDestroyInstance(instance, nullptr);
+    } else fprintf(stderr, "[vulkan] no physical devices (result=%d count=%u)\n", rc, count);
+    if (destroy) destroy(instance, nullptr);
+    if (!g_adreno_vk_lib) dlclose(lib);
 }
 
 // Process CPU time per presented frame; separates CPU saturation from a GPU-bound frame.
@@ -345,6 +356,9 @@ void* hint_thread(void*) {
     }
     return nullptr;
 }
+
+    
+    extern "C" __attribute__((visibility("default"))) void* des_android_vulkan_library(void) { return g_adreno_vk_lib; }
 
 }  // namespace
 
