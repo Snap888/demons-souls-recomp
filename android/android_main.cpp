@@ -444,27 +444,29 @@ extern "C" __attribute__((visibility("default"))) int SDL_main(int, char**) {
     umask(0);   // what the game creates from here on is open to adb as well (open_up)
     if (chdir(F.c_str()) != 0) { LOGE("chdir %s: %s", F.c_str(), strerror(errno)); return 1; }
 
-    // The logs first, unbuffered, so a crash loses nothing (play.sh's > last_run_*.txt).
-    const std::string logs = F + "/logs";
-    mkdirs(logs);
-    open_up(logs);
-    for (const char* n : {"out", "err"}) {
-        const std::string cur = logs + "/last_run_" + n + ".txt";
-        if (exists(cur)) rename(cur.c_str(), (logs + "/last_run_" + n + "_prev.txt").c_str());
-    }
-    if (!freopen((logs + "/last_run_out.txt").c_str(), "w", stdout)) LOGE("stdout log: %s", strerror(errno));
-    if (!freopen((logs + "/last_run_err.txt").c_str(), "w", stderr)) LOGE("stderr log: %s", strerror(errno));
-    setvbuf(stdout, nullptr, _IONBF, 0);
-    setvbuf(stderr, nullptr, _IONBF, 0);
-    // The storage layer gives new files 0660 whatever the umask: open the logs to adb (shell) by hand.
-    chmod((logs + "/last_run_out.txt").c_str(), 0666);
-    chmod((logs + "/last_run_err.txt").c_str(), 0666);
-    LOGI("files: %s; game log: %s/last_run_err.txt", F.c_str(), logs.c_str());
-
-    // The launcher screen's choices (LauncherActivity writes launcher.ini), then des.ini, which wins: a
-    // hand-made or test des.ini still decides everything it names.
+    // Read settings before opening log files so DES_LOGGING can suppress file collection.
+    // des.ini wins over launcher.ini, exactly as it does for all other settings.
     apply_ini(F + "/launcher.ini");
     apply_ini(F + "/des.ini");
+    def("DES_LOGGING", "1");
+    const std::string logs = F + "/logs";
+    if (strcmp(getenv("DES_LOGGING") ? getenv("DES_LOGGING") : "1", "0") != 0) {
+        mkdirs(logs);
+        open_up(logs);
+        for (const char* n : {"out", "err"}) {
+            const std::string cur = logs + "/last_run_" + n + ".txt";
+            if (exists(cur)) rename(cur.c_str(), (logs + "/last_run_" + n + "_prev.txt").c_str());
+        }
+        if (!freopen((logs + "/last_run_out.txt").c_str(), "w", stdout)) LOGE("stdout log: %s", strerror(errno));
+        if (!freopen((logs + "/last_run_err.txt").c_str(), "w", stderr)) LOGE("stderr log: %s", strerror(errno));
+        setvbuf(stdout, nullptr, _IONBF, 0);
+        setvbuf(stderr, nullptr, _IONBF, 0);
+        chmod((logs + "/last_run_out.txt").c_str(), 0666);
+        chmod((logs + "/last_run_err.txt").c_str(), 0666);
+        LOGI("files: %s; game log: %s/last_run_err.txt", F.c_str(), logs.c_str());
+    } else {
+        LOGI("file logging disabled by DES_LOGGING=0; diagnostics remain available in logcat");
+    }
     const char* internalPath = SDL_AndroidGetInternalStoragePath();
     const std::string D = (getenv("DES_STORAGE") && !strcmp(getenv("DES_STORAGE"), "private") && internalPath)
             ? std::string(internalPath) : F;
