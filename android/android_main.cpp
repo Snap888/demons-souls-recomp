@@ -405,7 +405,7 @@ extern "C" __attribute__((visibility("default"))) int SDL_main(int, char**) {
     // The game files: the app's own folder (adb push), else the ones termux_build.sh made on the device (the
     // shell APK, with "All files access").
     std::string G = D + "/game";
-    if (!exists(G + "/PS3_GAME/USRDIR/EBOOT.elf"))
+    if (D == F && !exists(G + "/PS3_GAME/USRDIR/EBOOT.elf"))
         if (FILE* f = fopen("/sdcard/DemonsSoulsRecomp/game/PS3_GAME/USRDIR/EBOOT.elf", "rb")) {   // not stat: that
             fclose(f);                                                  // succeeds without the access too
             G = "/sdcard/DemonsSoulsRecomp/game";
@@ -429,13 +429,13 @@ extern "C" __attribute__((visibility("default"))) int SDL_main(int, char**) {
     // timer's files in files/bossrush, as play.sh does with game_bossrush/ and bossrush/.
     if (const char* br = getenv("DES_BOSS_RUSH"); br && *br == '1') {
         if (exists(D + "/game_bossrush/PS3_GAME/USRDIR/PARAM/GAMEPARAM/gameparamna.parambnd.dcx") &&
-            exists(F + "/bossrush/timer_font.bin")) {
+            exists(D + "/bossrush/timer_font.bin")) {
             def("PS3_GAME_OVERLAY", (D + "/game_bossrush").c_str());
             def("PS3_GAME_OVERLAY_FROM", G.c_str());
             def("DES_BOSS_RUSH_DIR", (D + "/bossrush").c_str());
             def("PS3_GAMEDATA_ROOT", (D + "/bossrush/gamedata").c_str());
             setenv("PS3_TITLE", "Demon's Souls (ps3recomp) - Boss rush", 1);
-            fprintf(stderr, "[android] boss rush: files from %s/game_bossrush, saves in %s\n", F.c_str(), getenv("PS3_GAMEDATA_ROOT"));
+            fprintf(stderr, "[android] boss rush: files from %s/game_bossrush, saves in %s\n", D.c_str(), getenv("PS3_GAMEDATA_ROOT"));
         } else {
             fprintf(stderr, "[android] boss rush asked for, but files/game_bossrush or files/bossrush/timer_font.bin "
                             "is not there (android/push_game.sh bossrush): the normal game starts\n");
