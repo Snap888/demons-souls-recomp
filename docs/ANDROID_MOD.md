@@ -33,6 +33,7 @@ Animated or guest-rendered/re-written texture data bypasses the disk cache. Vulk
 
 The native Android log (logs/last_run_err.txt) includes:
 - [profile]: presented FPS, process CPU load and process CPU milliseconds per presented frame;
+- [ppu profile]: top six threads by CPU time per second (TID and Linux thread name), useful for identifying PPU/SPU worker saturation;
 - [vulkan]: actual Vulkan physical-device name, API version, driver version and selected driver path;
 - [RSX FPS]: guest/display FPS and average, p95 and maximum host vkQueuePresentKHR call interval;
 - [GPU time]: Vulkan timestamp-query measurements for RSX command-buffer submissions (average and maximum GPU execution time per submission).
