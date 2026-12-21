@@ -258,6 +258,17 @@ cmake -S "$root/project" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Fast \
 ninja -C "$build" -j "$JOBS" DemonsSoulsRecomp ||
   fail "the build failed (see above). Run this again to go on; if it was killed for memory, run: JOBS=2 bash $here/termux_build.sh"
 
+# The Java FPS HUD calls this exact JNI export from the private libmain.so. Do not hand an
+# older/stale game library to the app: it would show "--" (or crash on older HUD code).
+fps_symbol='Java_io_github_timboat_desrecomp_FpsHud_nativePresentedFrames'
+if ! nm -D --defined-only "$build/libmain.so" 2>/dev/null | awk '{print $NF}' | grep -Fxq "$fps_symbol"; then
+  echo "ERROR: $build/libmain.so does not export $fps_symbol" >&2
+  echo "The android/android_main.cpp JNI bridge was not included in this build." >&2
+  echo "Check project/CMakeLists.txt and rebuild before installing the library." >&2
+  fail "FPS HUD native bridge is missing from libmain.so"
+fi
+echo "FPS HUD JNI bridge: OK ($fps_symbol)"
+
 # --- 6: hand over --------------------------------------------------------------------------------
 step "Handing the game to the app"
 mkdir -p "$shared/lib"
