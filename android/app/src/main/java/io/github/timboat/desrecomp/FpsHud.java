@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.View;
+import android.view.MotionEvent;
 
 /** Lightweight in-game FPS monitor, independent of touch-control visibility. */
 final class FpsHud extends View {
@@ -22,6 +23,10 @@ final class FpsHud extends View {
     private float fps;
     private boolean sampled;
     private boolean nativeCounterAvailable;
+    private float hudLeft = Float.NaN, hudTop = Float.NaN;
+    private float dragOffsetX, dragOffsetY;
+    private boolean dragging;
+    private final android.content.SharedPreferences positionPrefs;
 
     private final Runnable sampler = new Runnable() {
         @Override public void run() {
@@ -55,6 +60,7 @@ final class FpsHud extends View {
         setWillNotDraw(false);
         setClickable(false);
         setFocusable(false);
+        positionPrefs = context.getSharedPreferences("des_fps_hud", Context.MODE_PRIVATE);
         paint.setTextSize(getResources().getDisplayMetrics().density * 14f);
         paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
     }
@@ -88,11 +94,59 @@ final class FpsHud extends View {
                 (nativeCounterAvailable && sampled ? String.format(java.util.Locale.US, "%.1f", fps) : "--");
         paint.setTextSize(14f * d);
         float width = paint.measureText(value) + 20f * d;
-        float left = 14f * d, top = 58f * d, height = 30f * d;
+        float height = 30f * d;
+        if (Float.isNaN(hudLeft)) hudLeft = positionPrefs.getFloat("left", 14f * d);
+        if (Float.isNaN(hudTop)) hudTop = positionPrefs.getFloat("top", 58f * d);
+        float left = clamp(hudLeft, 0f, Math.max(0f, getWidth() - width));
+        float top = clamp(hudTop, 0f, Math.max(0f, getHeight() - height));
+        hudLeft = left;
+        hudTop = top;
         panel.set(left, top, left + width, top + height);
         paint.setColor(0xB8000000);
         canvas.drawRoundRect(panel, 7f * d, 7f * d, paint);
         paint.setColor(0xFFF0D28A);
         canvas.drawText(value, left + 10f * d, top + 20f * d, paint);
+    }
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                if (!panel.contains(event.getX(), event.getY())) return false;
+                dragging = true;
+                dragOffsetX = event.getX() - panel.left;
+                dragOffsetY = event.getY() - panel.top;
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (!dragging) return false;
+                hudLeft = event.getX() - dragOffsetX;
+                hudTop = event.getY() - dragOffsetY;
+                float d = getResources().getDisplayMetrics().density;
+                paint.setTextSize(14f * d);
+                String value = getResources().getString(R.string.fps_label) + "  " +
+                        (nativeCounterAvailable && sampled ? String.format(java.util.Locale.US, "%.1f", fps) : "--");
+                float width = paint.measureText(value) + 20f * d;
+                float height = 30f * d;
+                hudLeft = clamp(hudLeft, 0f, Math.max(0f, getWidth() - width));
+                hudTop = clamp(hudTop, 0f, Math.max(0f, getHeight() - height));
+                invalidate();
+                return true;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (!dragging) return false;
+                dragging = false;
+                positionPrefs.edit().putFloat("left", hudLeft).putFloat("top", hudTop).apply();
+                performClick();
+                return true;
+            default:
+                return dragging;
+        }
+    }
+
+    @Override public boolean performClick() {
+        super.performClick();
+        return true;
     }
 }
