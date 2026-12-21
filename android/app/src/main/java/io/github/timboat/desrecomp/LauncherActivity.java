@@ -74,8 +74,8 @@ public class LauncherActivity extends Activity {
         if (request == PICK_DRIVER && result == RESULT_OK && data != null && data.getData() != null) {
             final android.net.Uri uri = data.getData();
             final ProgressDialog dialog = new ProgressDialog(this);
-            dialog.setTitle("Importing GPU driver");
-            dialog.setMessage("Validating and extracting AdrenoTools package...");
+            dialog.setTitle(getString(R.string.driver_importing_title));
+            dialog.setMessage(getString(R.string.driver_importing_message));
             dialog.setIndeterminate(true);
             dialog.setCancelable(false);
             dialog.show();
@@ -87,8 +87,8 @@ public class LauncherActivity extends Activity {
                 runOnUiThread(() -> {
                     dialog.dismiss();
                     if (failure != null) {
-                        new android.app.AlertDialog.Builder(LauncherActivity.this).setTitle("Driver import failed")
-                                .setMessage(failure).setPositiveButton("OK", null).show();
+                        new android.app.AlertDialog.Builder(LauncherActivity.this).setTitle(R.string.driver_import_failed)
+                                .setMessage(failure).setPositiveButton(android.R.string.ok, null).show();
                     } else if (screen != null) screen.driverImported();
                 });
             }, "DriverImport").start();
@@ -219,10 +219,11 @@ public class LauncherActivity extends Activity {
                     new String[] { "Keep the game in Android/data. Easier to manage with adb and Termux.",
                             "Copy the game into internal app storage. Requires free space roughly equal to the game size." }));
             Opt gpu = new Opt("GPU driver", "DES_GPU_DRIVER",
-                    new String[] { "System", "Custom", "Import" }, new String[] { "system", "custom", "" },
-                    new String[] { "Use the Vulkan driver supplied by Android.",
-                            "Use the imported ARM64 Vulkan driver through AdrenoTools. Restart the app to activate it.",
-                            "Import or replace a driver from an AdrenoTools ZIP/ADPKG or a standalone ARM64 Vulkan .so." });
+                    new String[] { ctx.getString(R.string.driver_system), ctx.getString(R.string.driver_custom), ctx.getString(R.string.driver_import) },
+                    new String[] { "system", "custom", "" },
+                    new String[] { ctx.getString(R.string.driver_system_hint),
+                            ctx.getString(R.string.driver_custom_hint),
+                            ctx.getString(R.string.driver_import_hint) });
             gpu.off[1] = !DriverManager.isRuntimeAvailable(ctx);
             gpu.off[2] = !DriverManager.isRuntimeAvailable(ctx);
             opts.add(gpu);
@@ -289,8 +290,8 @@ public class LauncherActivity extends Activity {
             save();
             invalidate();
             new android.app.AlertDialog.Builder(LauncherActivity.this)
-                    .setTitle("Driver imported").setMessage("Custom driver is installed. Close and reopen the game to activate it.")
-                    .setPositiveButton("OK", null).show();
+                    .setTitle(R.string.driver_imported).setMessage(getString(R.string.driver_imported_message, DriverManager.describe(LauncherActivity.this)))
+                    .setPositiveButton(android.R.string.ok, null).show();
         }
 
         private void step(Opt o, int d) {
