@@ -9,7 +9,7 @@
     <string name="driver_import">Импорт</string>
     <string name="driver_system_hint">Использовать Vulkan-драйвер, предоставленный Android.</string>
     <string name="driver_custom_hint">Использовать импортированный ARM64 Vulkan-драйвер через AdrenoTools. Требуется перезапуск приложения.</string>
-    <string name="driver_import_hint">Импортировать или заменить драйвер из ZIP/ADPKG AdrenoTools либо отдельного ARM64 Vulkan-файла .so.</string>
+    <string name="driver_import_hint">Импортировать или заменить драйвер из ZIP/ADPKG AdrenoTools либо отдельного автономного ARM64 Vulkan-файла .so. Если нужны дополнительные библиотеки-зависимости, используйте ZIP.</string>
     <string name="fps_label">FPS</string>
     <string name="driver_selected_format">Выбран: %1$s</string>
     <string name="driver_unavailable_title">Пользовательские драйверы недоступны</string>
