@@ -17,6 +17,9 @@ import java.util.zip.ZipInputStream;
 final class DriverManager {
     private DriverManager() {}
     static File root(Context c) { return new File(c.getFilesDir(), "drivers/custom"); }
+    static boolean isRuntimeAvailable(Context c) {
+        return new File(c.getApplicationInfo().nativeLibraryDir, "libadrenotools.so").isFile();
+    }
     static boolean isInstalled(Context c) {
         try {
             JSONObject j = new JSONObject(read(new File(root(c), "meta.json")));
