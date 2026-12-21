@@ -2,6 +2,7 @@ package io.github.timboat.desrecomp;
 
 import android.content.Context;
 import android.net.Uri;
+import android.os.Build;
 import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.File;
@@ -68,6 +69,11 @@ final class DriverManager {
             String library = j.optString("libraryName", "");
             if (library.isEmpty() || library.contains("/") || library.contains("..") || !new File(tmp, library).isFile())
                 throw new IOException("meta.json has no valid libraryName");
+            int minApi = j.optInt("minApi", 0);
+            if (minApi > Build.VERSION.SDK_INT)
+                throw new IOException("Driver requires Android API " + minApi + "; this device has " + Build.VERSION.SDK_INT);
+            if (!isArm64Elf(new File(tmp, library)))
+                throw new IOException("Driver library is not a 64-bit ARM (arm64-v8a) ELF file");
         } catch (Exception e) {
             delete(tmp);
             if (e instanceof IOException) throw (IOException)e;
@@ -77,6 +83,20 @@ final class DriverManager {
         delete(dest);
         if (!tmp.renameTo(dest)) { delete(tmp); throw new IOException("Cannot install imported driver"); }
         return dest;
+    }
+    private static boolean isArm64Elf(File file) throws IOException {
+        byte[] h = new byte[20];
+        try (FileInputStream in = new FileInputStream(file)) {
+            int at = 0;
+            while (at < h.length) {
+                int n = in.read(h, at, h.length - at);
+                if (n < 0) return false;
+                at += n;
+            }
+        }
+        int machine = (h[18] & 0xff) | ((h[19] & 0xff) << 8);
+        return h[0] == 0x7f && h[1] == 'E' && h[2] == 'L' && h[3] == 'F'
+                && h[4] == 2 && h[5] == 1 && machine == 183;
     }
     static String libraryName(Context c) {
         try { return new JSONObject(read(new File(root(c), "meta.json"))).optString("libraryName", ""); }
