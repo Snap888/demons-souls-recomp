@@ -20,14 +20,21 @@ final class GameStorage {
                 LauncherActivity.readIni(new File(external, "launcher.ini")).get("DES_STORAGE"));
     }
 
+    static boolean isMigrationComplete(Context c) {
+        return new File(c.getFilesDir(), ".private_game_migration_complete").isFile()
+                && new File(c.getFilesDir(), "game/PS3_GAME/USRDIR/EBOOT.elf").isFile();
+    }
+
     static void migrateGame(Context c) throws IOException {
         File external = c.getExternalFilesDir(null);
-        File source = GameLibrary.gameDir(c);
         File target = new File(privateRoot(c), "game");
+        File eboot = new File(target, "PS3_GAME/USRDIR/EBOOT.elf");
+        boolean gameAlreadyPrivate = eboot.isFile();
+        File source = gameAlreadyPrivate ? target : GameLibrary.gameDir(c);
         if (!new File(source, "PS3_GAME/USRDIR/EBOOT.elf").isFile())
             throw new IOException("Original game folder is missing: " + source);
 
-        long required = treeBytes(source);
+        long required = gameAlreadyPrivate ? 0 : treeBytes(source);
         if (external != null) {
             for (String name : new String[] {"hdd0", "hdd1", "no_flash", "gamedata", "cache",
                     "game_bossrush", "bossrush"}) {
@@ -44,7 +51,7 @@ final class GameStorage {
                     + (available / (1024L * 1024L)) + " MB.");
 
         benchmarkStorage(c);
-        copyTree(source, target);
+        if (!gameAlreadyPrivate) copyTree(source, target);
         if (!new File(target, "PS3_GAME/USRDIR/EBOOT.elf").isFile())
             throw new IOException("Game copy did not pass the EBOOT check");
 
@@ -56,8 +63,12 @@ final class GameStorage {
                 else if (from.isFile()) copyFile(from, new File(privateRoot(c), name));
             }
         }
+        File marker = new File(c.getFilesDir(), ".private_game_migration_complete");
+        try (FileOutputStream out = new FileOutputStream(marker)) {
+            out.write("v1\n".getBytes("UTF-8"));
+            out.getFD().sync();
+        }
     }
-
 
     /** Sequential read/write comparison between app-specific external and private storage. */
     private static void benchmarkStorage(Context c) {
