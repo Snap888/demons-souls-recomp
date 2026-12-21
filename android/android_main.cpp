@@ -81,32 +81,32 @@ bool exists(const std::string& p) { struct stat st; return stat(p.c_str(), &st) 
 void init_adrenotools(const std::string& internalPath) {
     const char* selected = getenv("DES_GPU_DRIVER");
     if (!selected || strcmp(selected, "custom") != 0) {
-        fprintf(stderr, "[vulkan] driver selection: system\\n");
+        fprintf(stderr, "[vulkan] driver selection: system\n");
         return;
     }
     FILE* cfg = fopen((internalPath + "/driver_runtime.conf").c_str(), "r");
-    if (!cfg) { fprintf(stderr, "[vulkan] custom driver requested but driver_runtime.conf is missing; using system\\n"); return; }
+    if (!cfg) { fprintf(stderr, "[vulkan] custom driver requested but driver_runtime.conf is missing; using system\n"); return; }
     char hookDir[1024] = {}, driverDir[1024] = {}, driverName[256] = {};
     fgets(hookDir, sizeof hookDir, cfg); fgets(driverDir, sizeof driverDir, cfg); fgets(driverName, sizeof driverName, cfg); fclose(cfg);
-    hookDir[strcspn(hookDir, "\\r\\n")] = 0;
-    driverDir[strcspn(driverDir, "\\r\\n")] = 0;
-    driverName[strcspn(driverName, "\\r\\n")] = 0;
+    hookDir[strcspn(hookDir, "\r\n")] = 0;
+    driverDir[strcspn(driverDir, "\r\n")] = 0;
+    driverName[strcspn(driverName, "\r\n")] = 0;
     if (!*hookDir || !*driverDir || !*driverName || !exists(std::string(driverDir) + "/" + driverName)) {
-        fprintf(stderr, "[vulkan] custom driver package incomplete; using system\\n"); return;
+        fprintf(stderr, "[vulkan] custom driver package incomplete; using system\n"); return;
     }
     void* tools = dlopen("libadrenotools.so", RTLD_NOW | RTLD_LOCAL);
-    if (!tools) { fprintf(stderr, "[vulkan] libadrenotools unavailable: %s\\n", dlerror()); return; }
+    if (!tools) { fprintf(stderr, "[vulkan] libadrenotools unavailable: %s\n", dlerror()); return; }
     typedef void* (*open_vk_t)(int, int, const char*, const char*, const char*, const char*, const char*, void**);
     auto open_vk = (open_vk_t)dlsym(tools, "adrenotools_open_libvulkan");
-    if (!open_vk) { fprintf(stderr, "[vulkan] AdrenoTools entry point missing; using system\\n"); return; }
+    if (!open_vk) { fprintf(stderr, "[vulkan] AdrenoTools entry point missing; using system\n"); return; }
     const std::string temp = internalPath + "/cache/driver-tmp";
     const std::string redirect = internalPath + "/cache/driver-files";
     mkdirs(temp); mkdirs(redirect);
     void* mapping = nullptr;
     void* vk = open_vk(RTLD_NOW | RTLD_LOCAL, 1 /* ADRENOTOOLS_DRIVER_CUSTOM */, temp.c_str(),
                        hookDir, driverDir, driverName, redirect.c_str(), &mapping);
-    if (!vk) fprintf(stderr, "[vulkan] AdrenoTools failed to open custom driver; using system Vulkan\\n");
-    else fprintf(stderr, "[vulkan] AdrenoTools custom driver initialized: %s\\n", driverName);
+    if (!vk) fprintf(stderr, "[vulkan] AdrenoTools failed to open custom driver; using system Vulkan\n");
+    else fprintf(stderr, "[vulkan] AdrenoTools custom driver initialized: %s\n", driverName);
 }
 
 // des.ini: KEY=VALUE per line, applied before the defaults (which never overwrite what it set).
