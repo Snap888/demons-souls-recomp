@@ -227,14 +227,19 @@ public class LauncherActivity extends Activity {
             gpu.off[1] = !DriverManager.isRuntimeAvailable(ctx);
             gpu.off[2] = !DriverManager.isRuntimeAvailable(ctx);
             opts.add(gpu);
+            opts.add(new Opt(ctx.getString(R.string.fps_hud), "DES_FPS_HUD",
+                    new String[] { ctx.getString(R.string.enabled), ctx.getString(R.string.disabled) },
+                    new String[] { "1", "0" },
+                    new String[] { ctx.getString(R.string.fps_hud_on_hint), ctx.getString(R.string.fps_hud_off_hint) }));
+            opts.add(new Opt(ctx.getString(R.string.game_logs), "DES_LOGGING",
+                    new String[] { ctx.getString(R.string.enabled), ctx.getString(R.string.disabled) },
+                    new String[] { "1", "0" },
+                    new String[] { ctx.getString(R.string.logs_on_hint), ctx.getString(R.string.logs_off_hint) }));
             Map<String, String> ini = readIni(new File(dir, "launcher.ini"));
             for (Opt o : opts) {
                 String v = ini.get(o.key);
                 if (v == null) continue;
-                for (int i = 0; i < o.values.length; i++) if (o.values[i].equals(v) && !o.off[i]) o.sel = i;
-            }
-            if (opts.size() > 0 && (!DriverManager.isInstalled(ctx) || !DriverManager.isRuntimeAvailable(ctx))) {
-                for (Opt o : opts) if ("DES_GPU_DRIVER".equals(o.key)) o.sel = 0;
+                for (int i = 0; i < o.values.length; i++) if (o.values[i].equals(v)) o.sel = i;
             }
             Map<String, String> des = readIni(new File(dir, "des.ini"));
             for (Opt o : opts) if (des.containsKey(o.key)) overridden.add(o.title);
@@ -475,8 +480,10 @@ public class LauncherActivity extends Activity {
             if (focus < opts.size()) {
                 Opt o = opts.get(focus);
                 String hint = o.hints[o.sel];
-                if ("DES_GPU_DRIVER".equals(o.key) && o.sel == 1 && DriverManager.isInstalled(getContext()))
-                    hint += " " + getContext().getString(R.string.driver_selected_format, DriverManager.describe(getContext()));
+                if ("DES_GPU_DRIVER".equals(o.key) && o.sel == 1) {
+                    hint += " " + getContext().getString(R.string.driver_selected_format,
+                            DriverManager.isInstalled(getContext()) ? DriverManager.describe(getContext()) : getContext().getString(R.string.driver_not_installed));
+                }
                 para(c, hint, rx, hy + 0.5f * u, rw, 0.62f * u, INK);
             } else {
                 StringBuilder s = new StringBuilder();
