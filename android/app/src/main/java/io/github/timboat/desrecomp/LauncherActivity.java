@@ -452,7 +452,7 @@ public class LauncherActivity extends Activity {
 
             // Right: the settings, one row each; the focused one is marked and explained underneath.
             final float rx = W * 0.44f, rw = W - rx - 1.6f * u;
-            final float rowH = 2.05f * u, top = 2.2f * u, labelW = 6.3f * u;
+            final float rowH = 1.55f * u, top = 0.95f * u, labelW = 6.3f * u;
             for (int r = 0; r < opts.size(); r++) {
                 Opt o = opts.get(r);
                 final float ry = top + r * rowH;
