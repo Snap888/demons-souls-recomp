@@ -262,8 +262,8 @@ public class LauncherActivity extends Activity {
             if ("DES_GPU_DRIVER".equals(o.key) && !"system".equals(o.values[i])) {
                 if (!DriverManager.isRuntimeAvailable(LauncherActivity.this)) {
                     new android.app.AlertDialog.Builder(LauncherActivity.this)
-                            .setTitle("Custom drivers unavailable")
-                            .setMessage("This APK does not include the AdrenoTools runtime. Use System or install an APK built with AdrenoTools.")
+                            .setTitle(R.string.driver_unavailable_title)
+                            .setMessage(R.string.driver_unavailable_message)
                             .setPositiveButton("OK", null).show();
                     return;
                 }
@@ -476,7 +476,7 @@ public class LauncherActivity extends Activity {
                 Opt o = opts.get(focus);
                 String hint = o.hints[o.sel];
                 if ("DES_GPU_DRIVER".equals(o.key) && o.sel == 1 && DriverManager.isInstalled(getContext()))
-                    hint += " Selected: " + DriverManager.describe(getContext());
+                    hint += " " + getContext().getString(R.string.driver_selected_format, DriverManager.describe(getContext()));
                 para(c, hint, rx, hy + 0.5f * u, rw, 0.62f * u, INK);
             } else {
                 StringBuilder s = new StringBuilder();
