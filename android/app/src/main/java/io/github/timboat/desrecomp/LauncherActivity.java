@@ -1,6 +1,7 @@
 package io.github.timboat.desrecomp;
 
 import android.app.Activity;
+import android.app.ProgressDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -189,6 +190,10 @@ public class LauncherActivity extends Activity {
                     new String[] { "Asks for the screen's 120 Hz mode when it has one: a late frame is shown sooner.",
                             "Leaves the screen at the rate the system picks." }));
 
+            opts.add(new Opt("Game storage", "DES_STORAGE",
+                    new String[] { "Shared", "Private" }, new String[] { "shared", "private" },
+                    new String[] { "Keep the game in Android/data. Easier to manage with adb and Termux.",
+                            "Copy the game into internal app storage. Requires free space roughly equal to the game size." }));
             Map<String, String> ini = readIni(new File(dir, "launcher.ini"));
             for (Opt o : opts) {
                 String v = ini.get(o.key);
@@ -237,6 +242,30 @@ public class LauncherActivity extends Activity {
             }
             if (!haveGame || !haveLib) return;
             save();
+            if (GameStorage.isPrivateSelected(LauncherActivity.this)
+                    && !new File(getFilesDir(), "game/PS3_GAME/USRDIR/EBOOT.elf").isFile()) {
+                final ProgressDialog dialog = new ProgressDialog(LauncherActivity.this);
+                dialog.setTitle("Moving game files");
+                dialog.setMessage("Copying into private app storage. Keep the app open; this may take several minutes.");
+                dialog.setIndeterminate(true);
+                dialog.setCancelable(false);
+                dialog.show();
+                new Thread(() -> {
+                    String error = null;
+                    try { GameStorage.migrateGame(LauncherActivity.this); }
+                    catch (Exception ex) { error = ex.getMessage(); }
+                    final String failure = error;
+                    runOnUiThread(() -> {
+                        dialog.dismiss();
+                        if (failure != null) {
+                            new android.app.AlertDialog.Builder(LauncherActivity.this)
+                                    .setTitle("Storage migration failed").setMessage(failure)
+                                    .setPositiveButton("OK", null).show();
+                        } else play();
+                    });
+                }, "GameStorageMigration").start();
+                return;
+            }
             play();
         }
 
