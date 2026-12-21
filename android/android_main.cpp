@@ -23,6 +23,7 @@
 #include <jni.h>
 #include <SDL.h>
 #include <SDL_system.h>
+#include <vulkan/vulkan.h>
 
 #include <dirent.h>
 #include <dlfcn.h>
@@ -38,6 +39,7 @@
 #include <unistd.h>
 
 #include <string>
+#include <vector>
 
 int ds_boot_main(int argc, char** argv);
 extern "C" unsigned ppu_boot_frames_presented(void);   // boot_main.cpp: frames shown at a guest flip
@@ -124,6 +126,55 @@ void rss_kb(long* hwm, long* rss) {
     fclose(f);
 }
 
+void vulkan_probe() {
+    VkApplicationInfo app{};
+    app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+    app.pApplicationName = "DemonsSoulsRecomp";
+    app.apiVersion = VK_API_VERSION_1_0;
+    VkInstanceCreateInfo ci{};
+    ci.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+    ci.pApplicationInfo = &app;
+    VkInstance instance = VK_NULL_HANDLE;
+    VkResult rc = vkCreateInstance(&ci, nullptr, &instance);
+    if (rc != VK_SUCCESS) { fprintf(stderr, "[vulkan] probe instance failed: %d\\n", rc); return; }
+    uint32_t count = 0;
+    rc = vkEnumeratePhysicalDevices(instance, &count, nullptr);
+    if (rc == VK_SUCCESS && count) {
+        std::vector<VkPhysicalDevice> devices(count);
+        vkEnumeratePhysicalDevices(instance, &count, devices.data());
+        for (uint32_t i = 0; i < count; ++i) {
+            VkPhysicalDeviceProperties p{};
+            vkGetPhysicalDeviceProperties(devices[i], &p);
+            fprintf(stderr, "[vulkan] device=%s api=%u.%u.%u driverVersion=%u vendor=0x%04x device=0x%04x\\n",
+                    p.deviceName, VK_VERSION_MAJOR(p.apiVersion), VK_VERSION_MINOR(p.apiVersion),
+                    VK_VERSION_PATCH(p.apiVersion), p.driverVersion, p.vendorID, p.deviceID);
+        }
+    } else fprintf(stderr, "[vulkan] no physical devices (result=%d count=%u)\\n", rc, count);
+    vkDestroyInstance(instance, nullptr);
+}
+
+// Process CPU time per presented frame; separates CPU saturation from a GPU-bound frame.
+void* cpu_profile_thread(void*) {
+    struct timespec wall0{}, cpu0{};
+    clock_gettime(CLOCK_MONOTONIC, &wall0);
+    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &cpu0);
+    unsigned frames0 = ppu_boot_frames_presented();
+    for (;;) {
+        sleep(1);
+        struct timespec wall1{}, cpu1{};
+        clock_gettime(CLOCK_MONOTONIC, &wall1);
+        clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &cpu1);
+        const int64_t wall = (wall1.tv_sec-wall0.tv_sec)*1000000000ll + wall1.tv_nsec-wall0.tv_nsec;
+        const int64_t cpu = (cpu1.tv_sec-cpu0.tv_sec)*1000000000ll + cpu1.tv_nsec-cpu0.tv_nsec;
+        const unsigned frames1 = ppu_boot_frames_presented();
+        const unsigned frames = frames1 - frames0;
+        if (wall > 0) fprintf(stderr, "[profile] fps=%.1f cpu_load=%.1f%% cpu_ms_per_frame=%.2f frames=%u\\n",
+                frames * 1e9 / (double)wall, cpu * 100.0 / (double)wall,
+                frames ? cpu / (double)frames / 1e6 : 0.0, frames);
+        wall0 = wall1; cpu0 = cpu1; frames0 = frames1;
+    }
+    return nullptr;
+}
 void* rss_thread(void*) {
     for (;;) {
         sleep(10);
@@ -419,6 +470,9 @@ extern "C" __attribute__((visibility("default"))) int SDL_main(int, char**) {
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 
     fprintf(stderr, "[android] files %s, DES_FPS=%s\n", F.c_str(), getenv("DES_FPS") ? getenv("DES_FPS") : "30");
+    vulkan_probe();
+    pthread_t profileTh;
+    if (pthread_create(&profileTh, nullptr, cpu_profile_thread, nullptr) == 0) pthread_detach(profileTh);
     pthread_t th;
     if (pthread_create(&th, nullptr, rss_thread, nullptr) == 0) pthread_detach(th);
     if (pthread_create(&th, nullptr, hint_thread, nullptr) == 0) pthread_detach(th);
