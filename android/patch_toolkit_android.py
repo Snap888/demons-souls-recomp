@@ -145,7 +145,7 @@ if "s_vk.gpu_query" not in text:
     replacements = [
         (
             '    X(vkDestroyDevice) X(vkGetDeviceQueue) X(vkDeviceWaitIdle) \\',
-            '    X(vkDestroyDevice) X(vkGetDeviceQueue) X(vkDeviceWaitIdle) \\\n'
+            '    X(vkDestroyDevice) X(vkGetDeviceQueue) X(vkDeviceWaitIdle) \\n'
             '    X(vkCreateQueryPool) X(vkDestroyQueryPool) X(vkGetQueryPoolResults) \\'
         ),
         (
@@ -181,11 +181,11 @@ if "s_vk.gpu_query" not in text:
             '            .queryType = VK_QUERY_TYPE_TIMESTAMP, .queryCount = 2 };\n'
             '        if (pvkCreateQueryPool(s_vk.device, &qci, NULL, &s_vk.gpu_query) != VK_SUCCESS)\n'
             '            s_vk.gpu_timing = 0;\n'
-            '        else VK_LOG("GPU timestamp queries enabled (period %.3f ns, valid bits %u)\\\\n",\n'
+            '        else VK_LOG("GPU timestamp queries enabled (period %.3f ns, valid bits %u)\\\n",\n'
             '                   s_vk.timestamp_period_ns, s_vk.timestamp_valid_bits);\n'
             '    } else if (s_vk.gpu_timing) {\n'
             '        s_vk.gpu_timing = 0;\n'
-            '        VK_LOG("GPU timestamp queries unsupported by the graphics queue; CPU timing remains available\\\\n");\n'
+            '        VK_LOG("GPU timestamp queries unsupported by the graphics queue; CPU timing remains available\\\n");\n'
             '    }\n'
         ),
         (
@@ -225,7 +225,7 @@ if "s_vk.gpu_query" not in text:
             '            if (s_vk.gpu_epoch == 0.0) s_vk.gpu_epoch = sec;\n'
             '            if (sec - s_vk.gpu_epoch >= 1.0) {\n'
             '                if (s_vk.gpu_samples)\n'
-            '                    VK_LOG("[GPU time] submissions=%u avg_ms=%.3f max_ms=%.3f\\\\n",\n'
+            '                    VK_LOG("[GPU time] submissions=%u avg_ms=%.3f max_ms=%.3f\\\n",\n'
             '                           s_vk.gpu_samples, s_vk.gpu_sum_ms / s_vk.gpu_samples, s_vk.gpu_max_ms);\n'
             '                s_vk.gpu_epoch = sec; s_vk.gpu_sum_ms = s_vk.gpu_max_ms = 0.0; s_vk.gpu_samples = 0;\n'
             '            }\n'
