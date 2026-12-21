@@ -64,10 +64,27 @@ public class DeSActivity extends SDLActivity {
             mLayout.addView(new TouchControls(this),
                     new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             // Keep the FPS monitor visible even when a physical gamepad hides the touch controls.
-            mLayout.addView(new FpsHud(this),
+            if (isFpsHudEnabled()) mLayout.addView(new FpsHud(this),
                     new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
         applyDisplayRate();
+    }
+
+    private boolean isFpsHudEnabled() {
+        boolean enabled = true;
+        File dir = getExternalFilesDir(null);
+        for (String name : new String[] { "launcher.ini", "des.ini" }) {
+            File ini = dir == null ? null : new File(dir, name);
+            if (ini == null || !ini.isFile()) continue;
+            try (BufferedReader r = new BufferedReader(new FileReader(ini))) {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    line = line.trim();
+                    if (line.startsWith("DES_FPS_HUD=")) enabled = !"0".equals(line.substring(12).trim());
+                }
+            } catch (Exception ignored) { }
+        }
+        return enabled;
     }
 
     /** The display mode of 120 Hz (same resolution) for this window only, when the panel has one: a 30 fps game
