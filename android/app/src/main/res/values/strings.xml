@@ -12,4 +12,7 @@
     <string name="driver_custom_hint">Use the imported ARM64 Vulkan driver through AdrenoTools. Restart the app to activate it.</string>
     <string name="driver_import_hint">Import or replace a driver from an AdrenoTools ZIP/ADPKG or a standalone ARM64 Vulkan .so.</string>
     <string name="fps_label">FPS</string>
+    <string name="driver_selected_format">Selected: %1$s</string>
+    <string name="driver_unavailable_title">Custom drivers unavailable</string>
+    <string name="driver_unavailable_message">This APK does not include the AdrenoTools runtime. Use System or install an APK built with AdrenoTools.</string>
 </resources>
