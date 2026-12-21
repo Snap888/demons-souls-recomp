@@ -14,4 +14,13 @@
     <string name="driver_selected_format">Выбран: %1$s</string>
     <string name="driver_unavailable_title">Пользовательские драйверы недоступны</string>
     <string name="driver_unavailable_message">В этой APK отсутствует среда AdrenoTools. Выберите системный драйвер или установите APK со встроенным AdrenoTools.</string>
+    <string name="fps_hud">Монитор FPS</string>
+    <string name="game_logs">Файлы логов игры</string>
+    <string name="enabled">Вкл.</string>
+    <string name="disabled">Выкл.</string>
+    <string name="fps_hud_on_hint">Показывать счётчик FPS поверх игры.</string>
+    <string name="fps_hud_off_hint">Скрывать счётчик FPS в игре.</string>
+    <string name="logs_on_hint">Записывать stdout и stderr в files/logs для диагностики сбоев.</string>
+    <string name="logs_off_hint">Не записывать файлы логов игры. Диагностика Android logcat останется доступна.</string>
+    <string name="driver_not_installed">Корректный пакет пользовательского драйвера не установлен.</string>
 </resources>
