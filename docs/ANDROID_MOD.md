@@ -12,7 +12,9 @@ The Termux-on-device dependency build does not compile AdrenoTools (it has no ND
 
 The launcher option **Game storage: Shared / Private** selects either the app-specific external files directory (Android/data/.../files) or Context.getFilesDir().
 
-Choosing Private copies the game, HDD directories, no-flash data, saves, caches, input map and optional boss-rush data into the private directory. The operation:
+Choosing Private copies the game, HDD directories, no-flash data, saves, caches, input map and optional boss-rush data into the private directory. Before copying, the app runs a 16 MiB sequential read/write comparison in both locations and appends the result to logs/storage_benchmark.txt. Read results may benefit from the OS page cache, so treat this as a comparative smoke test rather than a storage-device benchmark.
+
+The operation:
 - checks available space and keeps a 512 MB safety margin;
 - runs off the UI thread;
 - writes files through temporary names and atomically renames them;
