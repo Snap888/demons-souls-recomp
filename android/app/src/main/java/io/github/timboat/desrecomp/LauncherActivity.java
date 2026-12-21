@@ -58,17 +58,28 @@ public class LauncherActivity extends Activity {
             setup = new SetupScreen(this);
             setContentView(setup);
             setup.requestFocus();
-        } else setContentView(new Screen(this));
+        } else { screen = new Screen(this); setContentView(screen); }
         hideBars();
     }
 
     private SetupScreen setup;
+    private Screen screen;
+    private static final int PICK_DRIVER = 4722;
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == SetupScreen.PICK && setup != null)
             setup.picked(result == RESULT_OK && data != null ? data.getData() : null);
+        if (request == PICK_DRIVER && result == RESULT_OK && data != null && data.getData() != null) {
+            try {
+                DriverManager.install(this, data.getData());
+                if (screen != null) screen.driverImported();
+            } catch (Exception e) {
+                new android.app.AlertDialog.Builder(this).setTitle("Driver import failed")
+                        .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
+            }
+        }
     }
 
     private void hideBars() {
@@ -194,11 +205,18 @@ public class LauncherActivity extends Activity {
                     new String[] { "Shared", "Private" }, new String[] { "shared", "private" },
                     new String[] { "Keep the game in Android/data. Easier to manage with adb and Termux.",
                             "Copy the game into internal app storage. Requires free space roughly equal to the game size." }));
+            opts.add(new Opt("GPU driver", "DES_GPU_DRIVER",
+                    new String[] { "System", "Turnip" }, new String[] { "system", "custom" },
+                    new String[] { "Use the Qualcomm driver supplied by Android.",
+                            "Use an imported AdrenoTools-compatible driver package. Requires app restart." }));
             Map<String, String> ini = readIni(new File(dir, "launcher.ini"));
             for (Opt o : opts) {
                 String v = ini.get(o.key);
                 if (v == null) continue;
                 for (int i = 0; i < o.values.length; i++) if (o.values[i].equals(v) && !o.off[i]) o.sel = i;
+            }
+            if (opts.size() > 0 && !DriverManager.isInstalled(ctx)) {
+                for (Opt o : opts) if ("DES_GPU_DRIVER".equals(o.key)) o.sel = 0;
             }
             Map<String, String> des = readIni(new File(dir, "des.ini"));
             for (Opt o : opts) if (des.containsKey(o.key)) overridden.add(o.title);
@@ -223,9 +241,25 @@ public class LauncherActivity extends Activity {
 
         private void choose(Opt o, int i) {
             if (i < 0 || i >= o.labels.length || o.off[i]) return;
+            if ("DES_GPU_DRIVER".equals(o.key) && "custom".equals(o.values[i]) && !DriverManager.isInstalled(LauncherActivity.this)) {
+                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType("application/zip");
+                startActivityForResult(pick, PICK_DRIVER);
+                return;
+            }
             o.sel = i;
             save();
             invalidate();
+        }
+
+        void driverImported() {
+            for (Opt o : opts) if ("DES_GPU_DRIVER".equals(o.key)) o.sel = 1;
+            save();
+            invalidate();
+            new android.app.AlertDialog.Builder(LauncherActivity.this)
+                    .setTitle("Driver imported").setMessage("Turnip is installed. Close and reopen the game to activate it.")
+                    .setPositiveButton("OK", null).show();
         }
 
         private void step(Opt o, int d) {
