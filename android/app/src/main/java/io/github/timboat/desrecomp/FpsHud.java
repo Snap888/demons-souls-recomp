@@ -62,7 +62,8 @@ final class FpsHud extends View {
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         float d = getResources().getDisplayMetrics().density;
-        String value = sampled ? String.format(java.util.Locale.US, "FPS  %.1f", fps) : "FPS  --";
+        String value = getResources().getString(R.string.fps_label) + "  " +
+                (sampled ? String.format(java.util.Locale.US, "%.1f", fps) : "--");
         paint.setTextSize(14f * d);
         float width = paint.measureText(value) + 20f * d;
         float left = 14f * d, top = 58f * d, height = 30f * d;
