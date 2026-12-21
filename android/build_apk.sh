@@ -32,7 +32,7 @@ fi
 cp -f "$PREFIX/lib/libSDL2.so" "$J/"
 # Package AdrenoTools and its linker hooks when the NDK dependency build produced them.
 if [ -d "$PREFIX/lib" ]; then
-  find "$PREFIX/lib" -maxdepth 1 -type f -name '*.so' ! -name 'libSDL2.so' -exec cp -f {} "$J/" ;
+  find "$PREFIX/lib" -maxdepth 1 -type f -name '*.so' ! -name 'libSDL2.so' -exec cp -f {} "$J/" \;
 fi
 # The launcher icon, from your own disc's PIC1.PNG / ICON0.PNG (android/make_icon.py): into app/build/game-res,
 # which app/build.gradle gives the debug and release builds as their resources (over SDL's icon in src/main).
