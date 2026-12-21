@@ -232,9 +232,11 @@ if "s_vk.gpu_query" not in text:
         ),
         (
             '        if (s_vk.present_pool)  pvkDestroyCommandPool(s_vk.device, s_vk.present_pool, NULL);\n'
+            '        vk_pc_shutdown();\n'
             '        pvkDestroyDevice(s_vk.device, NULL);',
             '        if (s_vk.present_pool)  pvkDestroyCommandPool(s_vk.device, s_vk.present_pool, NULL);\n'
             '        if (s_vk.gpu_query) pvkDestroyQueryPool(s_vk.device, s_vk.gpu_query, NULL);\n'
+            '        vk_pc_shutdown();\n'
             '        pvkDestroyDevice(s_vk.device, NULL);'
         ),
     ]
