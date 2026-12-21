@@ -358,9 +358,9 @@ void* hint_thread(void*) {
 }
 
     
-    extern "C" __attribute__((visibility("default"))) void* des_android_vulkan_library(void) { return g_adreno_vk_lib; }
-
 }  // namespace
+
+extern "C" __attribute__((visibility("default"))) void* des_android_vulkan_library(void) { return g_adreno_vk_lib; }
 
 extern "C" __attribute__((visibility("default"))) int SDL_main(int, char**) {
     const char* ext = SDL_AndroidGetExternalStoragePath();
