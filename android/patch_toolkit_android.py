@@ -144,6 +144,7 @@ text = backend.read_text()
 if "s_vk.gpu_query" not in text:
     replacements = [
         (
+            '    X(vkDestroyDevice) X(vkGetDeviceQueue) X(vkDeviceWaitIdle) \\',
             '    X(vkDestroyDevice) X(vkGetDeviceQueue) X(vkDeviceWaitIdle) X(vkCreateQueryPool) X(vkDestroyQueryPool) X(vkGetQueryPoolResults) \\'
         ),
         (
