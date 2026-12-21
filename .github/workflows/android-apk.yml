@@ -46,18 +46,22 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build
-      - name: Accept Android SDK licenses and install build packages
+      - name: Install Android command-line tools
         shell: bash
         run: |
-          set -euo pipefail
+          set -eu
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKMANAGER" ]; then
-            SDKMANAGER="$(find -L "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -perm -u+x 2>/dev/null | sort -V | tail -n 1)"
+            mkdir -p "$RUNNER_TEMP/android-cmdline-tools"
+            curl -fsSL --retry 3 \
+              https://dl.google.com/android/repository/commandlinetools-linux-12266719_latest.zip \
+              -o "$RUNNER_TEMP/android-cmdline-tools.zip"
+            unzip -q "$RUNNER_TEMP/android-cmdline-tools.zip" -d "$RUNNER_TEMP/android-cmdline-tools"
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+            mv "$RUNNER_TEMP/android-cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
           fi
-          test -n "$SDKMANAGER" && test -x "$SDKMANAGER" || {
-            echo "ERROR: sdkmanager not found under $ANDROID_HOME/cmdline-tools" >&2
-            exit 1
-          }
+          test -x "$SDKMANAGER" || { echo "ERROR: sdkmanager installation failed" >&2; exit 1; }
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           yes | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
