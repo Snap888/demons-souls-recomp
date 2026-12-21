@@ -35,6 +35,10 @@ final class GameLibrary {
      *  storage (android_main.cpp looks in the same order). */
     static File gameDir(Context c) {
         final String eboot = "PS3_GAME/USRDIR/EBOOT.elf";
+        if (GameStorage.isPrivateSelected(c)) {
+            File priv = new File(c.getFilesDir(), "game");
+            if (new File(priv, eboot).isFile()) return priv;
+        }
         File own = new File(c.getExternalFilesDir(null), "game");
         if (new File(own, eboot).isFile()) return own;
         File shared = new File(Environment.getExternalStorageDirectory(), "DemonsSoulsRecomp/game");
