@@ -452,6 +452,7 @@ public class LauncherActivity extends Activity {
 
             // Right: the settings, one row each; the focused one is marked and explained underneath.
             final float rx = W * 0.44f, rw = W - rx - 1.6f * u;
+            // Compact rows keep all ten launcher settings visible on 16:9 and wider screens.
             final float rowH = 1.55f * u, top = 0.95f * u, labelW = 6.3f * u;
             for (int r = 0; r < opts.size(); r++) {
                 Opt o = opts.get(r);
