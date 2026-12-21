@@ -110,6 +110,8 @@ final class DriverManager {
             File metaFile = findMeta(tmp);
             if (metaFile == null) throw new IOException("AdrenoTools archive does not contain meta.json");
             JSONObject meta = new JSONObject(read(metaFile));
+            int schema = meta.optInt("schemaVersion", 1);
+            if (schema != 1) throw new IOException("Unsupported driver metadata schemaVersion: " + schema);
             String library = meta.optString("libraryName", "");
             File libraryFile = new File(metaFile.getParentFile(), library);
             if (library.isEmpty() || !isSafeFileName(library) || !libraryFile.isFile())
@@ -235,9 +237,9 @@ final class DriverManager {
     static void writeRuntimeConfig(Context c) throws IOException {
         File f = new File(c.getFilesDir(), "driver_runtime.conf");
         try (FileOutputStream out = new FileOutputStream(f)) {
-            String s = c.getApplicationInfo().nativeLibraryDir + "\\n" +
-                    (isInstalled(c) ? root(c).getAbsolutePath() : "") + "\\n" +
-                    (isInstalled(c) ? libraryName(c) : "") + "\\n";
+            String s = c.getApplicationInfo().nativeLibraryDir + "\n" +
+                    (isInstalled(c) ? root(c).getAbsolutePath() : "") + "\n" +
+                    (isInstalled(c) ? libraryName(c) : "") + "\n";
             out.write(s.getBytes("UTF-8")); out.getFD().sync();
         }
     }
