@@ -51,6 +51,10 @@ extern "C" void ps3_pad_touch_set(uint32_t buttons, uint32_t sticks);   // cellP
 extern "C" __attribute__((visibility("default"))) JNIEXPORT void JNICALL
 Java_io_github_timboat_desrecomp_TouchControls_nativeTouchPad(JNIEnv*, jclass, jint buttons, jint sticks) {
     ps3_pad_touch_set((uint32_t)buttons, (uint32_t)sticks);
+}
+extern "C" __attribute__((visibility("default"))) JNIEXPORT jlong JNICALL
+Java_io_github_timboat_desrecomp_FpsHud_nativePresentedFrames(JNIEnv*, jclass) {
+    return (jlong)ppu_boot_frames_presented();
 }   // boot_main.cpp's main (C++ linkage: main=ds_boot_main)
 
 #define TAG "DeS"
