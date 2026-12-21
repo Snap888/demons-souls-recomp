@@ -22,6 +22,7 @@
 #include <android/log.h>
 #include <jni.h>
 #include <SDL.h>
+#include <SDL_system.h>
 
 #include <dirent.h>
 #include <dlfcn.h>
@@ -293,6 +294,10 @@ extern "C" __attribute__((visibility("default"))) int SDL_main(int, char**) {
     // hand-made or test des.ini still decides everything it names.
     apply_ini(F + "/launcher.ini");
     apply_ini(F + "/des.ini");
+    const char* internalPath = SDL_AndroidGetInternalStoragePath();
+    const std::string D = (getenv("DES_STORAGE") && !strcmp(getenv("DES_STORAGE"), "private") && internalPath)
+            ? std::string(internalPath) : F;
+    fprintf(stderr, "[android] data storage: %s (%s)\n", D.c_str(), D == F ? "shared" : "private");
 #ifdef DES_PGO_GEN
     mkdirs((F + "/pgo").c_str());
     __llvm_profile_set_filename((F + "/pgo/des.profraw").c_str());
@@ -302,7 +307,7 @@ extern "C" __attribute__((visibility("default"))) int SDL_main(int, char**) {
 
     // The game files: the app's own folder (adb push), else the ones termux_build.sh made on the device (the
     // shell APK, with "All files access").
-    std::string G = F + "/game";
+    std::string G = D + "/game";
     if (!exists(G + "/PS3_GAME/USRDIR/EBOOT.elf"))
         if (FILE* f = fopen("/sdcard/DemonsSoulsRecomp/game/PS3_GAME/USRDIR/EBOOT.elf", "rb")) {   // not stat: that
             fclose(f);                                                  // succeeds without the access too
@@ -318,20 +323,20 @@ extern "C" __attribute__((visibility("default"))) int SDL_main(int, char**) {
 
     // The drives (play.sh: PS3_HDD0_ROOT / PS3_HDD1_ROOT / PS3_DEV_FLASH) and the saves (PS3_GAMEDATA_ROOT;
     // the desktop builds use ./gamedata, which is the same folder here).
-    def("PS3_HDD0_ROOT", (F + "/hdd0").c_str());
-    def("PS3_HDD1_ROOT", (F + "/hdd1").c_str());
-    def("PS3_DEV_FLASH", (F + "/no_flash").c_str());
+    def("PS3_HDD0_ROOT", (D + "/hdd0").c_str());
+    def("PS3_HDD1_ROOT", (D + "/hdd1").c_str());
+    def("PS3_DEV_FLASH", (D + "/no_flash").c_str());
     // DES_BOSS_RUSH=1 (the launcher's "Boss rush"): the 30 files boss rush changes are served from
     // files/game_bossrush over files/game (PS3_GAME_OVERLAY, sys_fs.c; android/push_game.sh bossrush puts them
     // there), its own saves in files/bossrush/gamedata -- the normal saves are never used -- and the run
     // timer's files in files/bossrush, as play.sh does with game_bossrush/ and bossrush/.
     if (const char* br = getenv("DES_BOSS_RUSH"); br && *br == '1') {
-        if (exists(F + "/game_bossrush/PS3_GAME/USRDIR/PARAM/GAMEPARAM/gameparamna.parambnd.dcx") &&
+        if (exists(D + "/game_bossrush/PS3_GAME/USRDIR/PARAM/GAMEPARAM/gameparamna.parambnd.dcx") &&
             exists(F + "/bossrush/timer_font.bin")) {
-            def("PS3_GAME_OVERLAY", (F + "/game_bossrush").c_str());
+            def("PS3_GAME_OVERLAY", (D + "/game_bossrush").c_str());
             def("PS3_GAME_OVERLAY_FROM", G.c_str());
-            def("DES_BOSS_RUSH_DIR", (F + "/bossrush").c_str());
-            def("PS3_GAMEDATA_ROOT", (F + "/bossrush/gamedata").c_str());
+            def("DES_BOSS_RUSH_DIR", (D + "/bossrush").c_str());
+            def("PS3_GAMEDATA_ROOT", (D + "/bossrush/gamedata").c_str());
             setenv("PS3_TITLE", "Demon's Souls (ps3recomp) - Boss rush", 1);
             fprintf(stderr, "[android] boss rush: files from %s/game_bossrush, saves in %s\n", F.c_str(), getenv("PS3_GAMEDATA_ROOT"));
         } else {
@@ -340,7 +345,7 @@ extern "C" __attribute__((visibility("default"))) int SDL_main(int, char**) {
             unsetenv("DES_BOSS_RUSH");
         }
     }
-    def("PS3_GAMEDATA_ROOT", (F + "/gamedata").c_str());
+    def("PS3_GAMEDATA_ROOT", (D + "/gamedata").c_str());
     // The HDD1 cache goes before every run, as in play.sh (a killed run leaves truncated files there).
     for (const char* k : {"PS3_HDD0_ROOT", "PS3_HDD1_ROOT", "PS3_DEV_FLASH", "PS3_GAMEDATA_ROOT"}) {
         const char* d = getenv(k);
@@ -358,14 +363,16 @@ extern "C" __attribute__((visibility("default"))) int SDL_main(int, char**) {
     def("PAD_KEYMAP", "souls");
     def("OSK_TEXT", "Slayer");
     def("PS3_PRIO_START", "1");
-    if (exists(F + "/input.toml")) def("PS3_INPUT_MAP", (F + "/input.toml").c_str());
+    if (exists(D + "/input.toml")) def("PS3_INPUT_MAP", (D + "/input.toml").c_str());
     // The Vulkan renderer: guest programs, batched draws, a full-screen window.
     def("PS3RECOMP_VK_GUEST_PROGRAMS", "1");
     def("PS3RECOMP_VK_WINDOW", "1");
     def("VK_DRAW_BATCH", "1");
     def("PS3RECOMP_VK_FULLSCREEN", "1");
     def("RSX_VK_ASYNC_SHADERS", "1");
-    def("PS3RECOMP_SPIRV_CACHE", (F + "/cache/spirv").c_str());
+    def("PS3RECOMP_SPIRV_CACHE", (D + "/cache/spirv").c_str());
+    def("PS3RECOMP_TEXTURE_CACHE", (D + "/cache/textures/v1").c_str());
+    mkdirs((D + "/cache/textures/v1").c_str());
     // The SPU command dispatcher (NOTES fixes 145, 150).
     def("DES_DISPQ_BATCH", "1");
     def("SPU_DISPQ_WAIT", "1");
