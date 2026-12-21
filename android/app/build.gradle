@@ -54,7 +54,7 @@ android {
     sourceSets.debug.res.srcDirs += ['build/game-res']
     sourceSets.release.res.srcDirs += ['build/game-res']
     packagingOptions {
-        jniLibs { useLegacyPackaging false }
+        jniLibs { useLegacyPackaging true }
         doNotStrip '**/libmain.so'   // build_apk.sh strips its debug info and keeps the symbol table
     }
     compileOptions {
