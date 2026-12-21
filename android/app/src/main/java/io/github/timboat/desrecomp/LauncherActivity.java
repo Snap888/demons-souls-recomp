@@ -206,16 +206,17 @@ public class LauncherActivity extends Activity {
                     new String[] { "Keep the game in Android/data. Easier to manage with adb and Termux.",
                             "Copy the game into internal app storage. Requires free space roughly equal to the game size." }));
             opts.add(new Opt("GPU driver", "DES_GPU_DRIVER",
-                    new String[] { "System", "Turnip" }, new String[] { "system", "custom" },
+                    new String[] { "System", "Custom" }, new String[] { "system", "custom" },
                     new String[] { "Use the Qualcomm driver supplied by Android.",
                             "Use an imported AdrenoTools-compatible driver package. Requires app restart." }));
+            opts.get(opts.size() - 1).off[1] = !DriverManager.isRuntimeAvailable(ctx);
             Map<String, String> ini = readIni(new File(dir, "launcher.ini"));
             for (Opt o : opts) {
                 String v = ini.get(o.key);
                 if (v == null) continue;
                 for (int i = 0; i < o.values.length; i++) if (o.values[i].equals(v) && !o.off[i]) o.sel = i;
             }
-            if (opts.size() > 0 && !DriverManager.isInstalled(ctx)) {
+            if (opts.size() > 0 && (!DriverManager.isInstalled(ctx) || !DriverManager.isRuntimeAvailable(ctx))) {
                 for (Opt o : opts) if ("DES_GPU_DRIVER".equals(o.key)) o.sel = 0;
             }
             Map<String, String> des = readIni(new File(dir, "des.ini"));
@@ -241,6 +242,13 @@ public class LauncherActivity extends Activity {
 
         private void choose(Opt o, int i) {
             if (i < 0 || i >= o.labels.length || o.off[i]) return;
+            if ("DES_GPU_DRIVER".equals(o.key) && "custom".equals(o.values[i]) && !DriverManager.isRuntimeAvailable(LauncherActivity.this)) {
+                new android.app.AlertDialog.Builder(LauncherActivity.this)
+                        .setTitle("Custom drivers unavailable")
+                        .setMessage("This APK was built without AdrenoTools. Rebuild the APK with the Android NDK dependency workflow first.")
+                        .setPositiveButton("OK", null).show();
+                return;
+            }
             if ("DES_GPU_DRIVER".equals(o.key) && "custom".equals(o.values[i]) && !DriverManager.isInstalled(LauncherActivity.this)) {
                 Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
