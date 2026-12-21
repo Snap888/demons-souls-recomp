@@ -34,12 +34,13 @@ final class GameStorage {
         if (!new File(source, "PS3_GAME/USRDIR/EBOOT.elf").isFile())
             throw new IOException("Original game folder is missing: " + source);
 
-        long required = gameAlreadyPrivate ? 0 : treeBytes(source);
+        long required = gameAlreadyPrivate ? 0 : treeBytesToCopy(source, target);
         if (external != null) {
             for (String name : new String[] {"hdd0", "hdd1", "no_flash", "gamedata", "cache",
-                    "game_bossrush", "bossrush"}) {
-                File f = new File(external, name);
-                if (f.isDirectory()) required += treeBytes(f);
+                    "game_bossrush", "bossrush", "input.toml"}) {
+                File from = new File(external, name);
+                if (from.isDirectory() || from.isFile())
+                    required += treeBytesToCopy(from, new File(privateRoot(c), name));
             }
         }
         StatFs stat = new StatFs(c.getFilesDir().getAbsolutePath());
@@ -116,6 +117,19 @@ final class GameStorage {
         if (checksum == Long.MIN_VALUE) android.util.Log.d("DeSStorageBench", "unreachable checksum");
         double mb = chunks;
         return new double[] { mb * 1e9 / writeNs, mb * 1e9 / readNs };
+    }
+
+    private static long treeBytesToCopy(File from, File to) throws IOException {
+        if (from.isFile()) {
+            return to.isFile() && to.length() == from.length() && to.lastModified() == from.lastModified()
+                    ? 0 : from.length();
+        }
+        if (!from.isDirectory()) return 0;
+        File[] children = from.listFiles();
+        if (children == null) throw new IOException("Cannot list " + from);
+        long sum = 0;
+        for (File child : children) sum += treeBytesToCopy(child, new File(to, child.getName()));
+        return sum;
     }
 
     private static long treeBytes(File f) throws IOException {
