@@ -43,6 +43,7 @@ final class GameStorage {
                     + " MB including safety margin; available "
                     + (available / (1024L * 1024L)) + " MB.");
 
+        benchmarkStorage(c);
         copyTree(source, target);
         if (!new File(target, "PS3_GAME/USRDIR/EBOOT.elf").isFile())
             throw new IOException("Game copy did not pass the EBOOT check");
@@ -55,6 +56,55 @@ final class GameStorage {
                 else if (from.isFile()) copyFile(from, new File(privateRoot(c), name));
             }
         }
+    }
+
+
+    /** Sequential read/write comparison between app-specific external and private storage. */
+    private static void benchmarkStorage(Context c) {
+        File external = c.getExternalFilesDir(null);
+        if (external == null) return;
+        final int chunk = 1024 * 1024, chunks = 16;
+        byte[] data = new byte[chunk];
+        for (int i = 0; i < data.length; i++) data[i] = (byte)(i * 31 + 7);
+        try {
+            double[] ext = benchmarkOne(external, data, chunks);
+            double[] priv = benchmarkOne(c.getFilesDir(), data, chunks);
+            String report = String.format(java.util.Locale.US,
+                    "storage benchmark (16 MiB sequential): Android/data write=%.1f MB/s read=%.1f MB/s; private write=%.1f MB/s read=%.1f MB/s",
+                    ext[0], ext[1], priv[0], priv[1]);
+            android.util.Log.i("DeSStorageBench", report);
+            File logs = new File(external, "logs");
+            if (!logs.isDirectory()) logs.mkdirs();
+            try (FileOutputStream out = new FileOutputStream(new File(logs, "storage_benchmark.txt"), true)) {
+                out.write((report + System.lineSeparator()).getBytes("UTF-8"));
+                out.getFD().sync();
+            }
+        } catch (Exception e) {
+            android.util.Log.w("DeSStorageBench", "benchmark failed: " + e.getMessage());
+        }
+    }
+
+    private static double[] benchmarkOne(File dir, byte[] data, int chunks) throws IOException {
+        File file = new File(dir, ".des_storage_benchmark.tmp");
+        long t0 = System.nanoTime();
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            for (int i = 0; i < chunks; i++) out.write(data);
+            out.getFD().sync();
+        }
+        long writeNs = Math.max(1, System.nanoTime() - t0);
+        long checksum = 0;
+        t0 = System.nanoTime();
+        try (FileInputStream in = new FileInputStream(file)) {
+            byte[] b = new byte[data.length];
+            for (int n; (n = in.read(b)) >= 0;) {
+                for (int i = 0; i < n; i += 4096) checksum += b[i];
+            }
+        }
+        long readNs = Math.max(1, System.nanoTime() - t0);
+        file.delete();
+        if (checksum == Long.MIN_VALUE) android.util.Log.d("DeSStorageBench", "unreachable checksum");
+        double mb = chunks;
+        return new double[] { mb * 1e9 / writeNs, mb * 1e9 / readNs };
     }
 
     private static long treeBytes(File f) throws IOException {
