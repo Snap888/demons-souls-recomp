@@ -259,7 +259,7 @@ public class LauncherActivity extends Activity {
 
         private void choose(Opt o, int i) {
             if (i < 0 || i >= o.labels.length || o.off[i]) return;
-            if ("DES_GPU_DRIVER".equals(o.key)) {
+            if ("DES_GPU_DRIVER".equals(o.key) && !"system".equals(o.values[i])) {
                 if (!DriverManager.isRuntimeAvailable(LauncherActivity.this)) {
                     new android.app.AlertDialog.Builder(LauncherActivity.this)
                             .setTitle("Custom drivers unavailable")
