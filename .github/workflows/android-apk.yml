@@ -1,0 +1,81 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }
+  cancel-in-progress: true
+
+jobs:
+  shell-apk:
+    name: Build Android shell APK (arm64-v8a)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      ANDROID_HOME: ${{ runner.temp }/android-sdk
+      ANDROID_NDK: ${{ runner.temp }/android-sdk/ndk/28.2.13676358
+      DES_ANDROID_PREFIX: ${{ runner.temp }/android-prefix-arm64
+      DES_ANDROID_SRC: ${{ runner.temp }/android-src
+      GRADLE_USER_HOME: ${{ runner.temp }/gradle
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android build packages
+        run: |
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          yes | sdkmanager --licenses >/dev/null
+      - name: Add CMake to PATH
+        run: echo "$ANDROID_HOME/cmake/3.22.1/bin" >> "$GITHUB_PATH"
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }/gradle
+          key: gradle-8.9-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }
+          restore-keys: gradle-8.9-
+      - name: Cache SDL2 Android library
+        id: sdl-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }/android-prefix-arm64
+          key: sdl2-2.30.12-api29-arm64-v1
+      - name: Build SDL2 for Android
+        if: steps.sdl-cache.outputs.cache-hit != 'true'
+        working-directory: android
+        env:
+          DES_SDL_ONLY: "1"
+        run: bash build_deps.sh
+      - name: Build shell APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          bash build_apk.sh shell
+      - name: Verify APK
+        run: |
+          APK="android/app/build/outputs/apk/app-shell.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 "$APK"
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/libSDL2.so'
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: demons-souls-android-shell-arm64
+          path: android/app/build/outputs/apk/app-shell.apk
+          if-no-files-found: error
+          retention-days: 14
