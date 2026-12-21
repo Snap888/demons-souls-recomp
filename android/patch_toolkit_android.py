@@ -143,13 +143,10 @@ backend = root / "libs/video/rsx_vulkan_backend.c"
 text = backend.read_text()
 if "s_vk.gpu_query" not in text:
     replacements = [
-        (
-            '    X(vkDestroyDevice) X(vkGetDeviceQueue) X(vkDeviceWaitIdle) \\',
-            '    X(vkDestroyDevice) X(vkGetDeviceQueue) X(vkDeviceWaitIdle) X(vkCreateQueryPool) X(vkDestroyQueryPool) X(vkGetQueryPoolResults) \\'
-        ),
+
         (
             '    X(vkCmdPipelineBarrier) X(vkCmdClearColorImage)',
-            '    X(vkCmdPipelineBarrier) X(vkCmdResetQueryPool) X(vkCmdWriteTimestamp) X(vkCmdClearColorImage)'
+            '    X(vkCmdPipelineBarrier) X(vkCmdWriteTimestamp) X(vkCmdClearColorImage)'
         ),
         (
             '    u32              queue_family;\n',
