@@ -15,4 +15,13 @@
     <string name="driver_selected_format">Selected: %1$s</string>
     <string name="driver_unavailable_title">Custom drivers unavailable</string>
     <string name="driver_unavailable_message">This APK does not include the AdrenoTools runtime. Use System or install an APK built with AdrenoTools.</string>
+    <string name="fps_hud">FPS monitor</string>
+    <string name="game_logs">Game log files</string>
+    <string name="enabled">On</string>
+    <string name="disabled">Off</string>
+    <string name="fps_hud_on_hint">Show the in-game FPS counter.</string>
+    <string name="fps_hud_off_hint">Hide the in-game FPS counter.</string>
+    <string name="logs_on_hint">Write stdout and stderr to files/logs for crash diagnostics.</string>
+    <string name="logs_off_hint">Do not write game log files. Android logcat diagnostics remain available.</string>
+    <string name="driver_not_installed">No valid custom driver package is installed.</string>
 </resources>
