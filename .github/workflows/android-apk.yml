@@ -63,7 +63,11 @@ jobs:
           fi
           test -x "$SDKMANAGER" || { echo "ERROR: sdkmanager installation failed" >&2; exit 1; }
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          # sdkmanager exits after the last prompt; yes then gets SIGPIPE. Keep the
+          # pipeline's status equal to sdkmanager's status, not yes's 141.
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
       - name: Add CMake to PATH
         run: echo "$ANDROID_HOME/cmake/3.22.1/bin" >> "$GITHUB_PATH"
