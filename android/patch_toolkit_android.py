@@ -134,3 +134,119 @@ static void eng_texture_disk_cache_store(const char* path, const void* src, size
             print(f"Patched persistent decoded-texture cache: {draw}")
 else:
     print("Persistent decoded-texture cache hook already present")
+
+
+# Real Vulkan GPU timestamps around each submitted RSX command buffer. These are
+# device timestamp queries (not CPU present-call estimates); unsupported queue
+# families leave the feature off without affecting rendering.
+backend = root / "libs/video/rsx_vulkan_backend.c"
+text = backend.read_text()
+if "s_vk.gpu_query" not in text:
+    replacements = [
+        (
+            '    X(vkDestroyDevice) X(vkGetDeviceQueue) X(vkDeviceWaitIdle) \\',
+            '    X(vkDestroyDevice) X(vkGetDeviceQueue) X(vkDeviceWaitIdle) \\\n'
+            '    X(vkCreateQueryPool) X(vkDestroyQueryPool) X(vkGetQueryPoolResults) \\'
+        ),
+        (
+            '    X(vkCmdPipelineBarrier) X(vkCmdClearColorImage)',
+            '    X(vkCmdPipelineBarrier) X(vkCmdResetQueryPool) X(vkCmdWriteTimestamp) X(vkCmdClearColorImage)'
+        ),
+        (
+            '    u32              queue_family;\n',
+            '    u32              queue_family;\n'
+            '    u32              timestamp_valid_bits;\n'
+            '    double           timestamp_period_ns;\n'
+            '    VkQueryPool      gpu_query;\n'
+            '    int              gpu_timing;\n'
+            '    double           gpu_epoch, gpu_sum_ms, gpu_max_ms;\n'
+            '    u32              gpu_samples;\n'
+        ),
+        (
+            '        *family = i; return 0;',
+            '        s_vk.timestamp_valid_bits = props[i].timestampValidBits;\n'
+            '        *family = i; return 0;'
+        ),
+        (
+            '    s_vk.max_dim = p.limits.maxImageDimension2D >= 4096u ? p.limits.maxImageDimension2D : 4096u;',
+            '    s_vk.max_dim = p.limits.maxImageDimension2D >= 4096u ? p.limits.maxImageDimension2D : 4096u;\n'
+            '    s_vk.timestamp_period_ns = p.limits.timestampPeriod;\n'
+            '    { const char* e = getenv("PS3RECOMP_VK_GPU_TIMING"); s_vk.gpu_timing = e && !strcmp(e, "1"); }'
+        ),
+        (
+            '    pvkGetDeviceQueue(s_vk.device, s_vk.queue_family, 0, &s_vk.queue);\n',
+            '    pvkGetDeviceQueue(s_vk.device, s_vk.queue_family, 0, &s_vk.queue);\n'
+            '    if (s_vk.gpu_timing && s_vk.timestamp_valid_bits && s_vk.timestamp_period_ns > 0.0) {\n'
+            '        VkQueryPoolCreateInfo qci = { .sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,\n'
+            '            .queryType = VK_QUERY_TYPE_TIMESTAMP, .queryCount = 2 };\n'
+            '        if (pvkCreateQueryPool(s_vk.device, &qci, NULL, &s_vk.gpu_query) != VK_SUCCESS)\n'
+            '            s_vk.gpu_timing = 0;\n'
+            '        else VK_LOG("GPU timestamp queries enabled (period %.3f ns, valid bits %u)\\\\n",\n'
+            '                   s_vk.timestamp_period_ns, s_vk.timestamp_valid_bits);\n'
+            '    } else if (s_vk.gpu_timing) {\n'
+            '        s_vk.gpu_timing = 0;\n'
+            '        VK_LOG("GPU timestamp queries unsupported by the graphics queue; CPU timing remains available\\\\n");\n'
+            '    }\n'
+        ),
+        (
+            '    VK_CHECK(pvkBeginCommandBuffer(s_vk.cmd, &bi), "vkBeginCommandBuffer");\n',
+            '    VK_CHECK(pvkBeginCommandBuffer(s_vk.cmd, &bi), "vkBeginCommandBuffer");\n'
+            '    if (s_vk.gpu_query) {\n'
+            '        pvkCmdResetQueryPool(s_vk.cmd, s_vk.gpu_query, 0, 2);\n'
+            '        pvkCmdWriteTimestamp(s_vk.cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, s_vk.gpu_query, 0);\n'
+            '    }\n'
+        ),
+        (
+            'static int vk_submit_and_wait(void)\n{\n'
+            '    VK_CHECK(pvkEndCommandBuffer(s_vk.cmd), "vkEndCommandBuffer");',
+            'static int vk_submit_and_wait(void)\n{\n'
+            '    if (s_vk.gpu_query)\n'
+            '        pvkCmdWriteTimestamp(s_vk.cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, s_vk.gpu_query, 1);\n'
+            '    VK_CHECK(pvkEndCommandBuffer(s_vk.cmd), "vkEndCommandBuffer");'
+        ),
+        (
+            '    VK_CHECK(pvkWaitForFences(s_vk.device, 1, &s_vk.fence, VK_TRUE, UINT64_MAX), "vkWaitForFences");\n'
+            '    return 0;\n'
+            '}',
+            '    VK_CHECK(pvkWaitForFences(s_vk.device, 1, &s_vk.fence, VK_TRUE, UINT64_MAX), "vkWaitForFences");\n'
+            '    if (s_vk.gpu_query) {\n'
+            '        u64 q[2] = { 0, 0 };\n'
+            '        if (pvkGetQueryPoolResults(s_vk.device, s_vk.gpu_query, 0, 2, sizeof q, q,\n'
+            '                                   sizeof(u64), VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {\n'
+            '            u64 delta = q[1] - q[0];\n'
+            '            if (s_vk.timestamp_valid_bits < 64)\n'
+            '                delta &= (((u64)1 << s_vk.timestamp_valid_bits) - 1u);\n'
+            '            const double ms = delta * s_vk.timestamp_period_ns / 1000000.0;\n'
+            '            s_vk.gpu_sum_ms += ms;\n'
+            '            if (ms > s_vk.gpu_max_ms) s_vk.gpu_max_ms = ms;\n'
+            '            s_vk.gpu_samples++;\n'
+            '            struct timespec now; clock_gettime(CLOCK_MONOTONIC, &now);\n'
+            '            const double sec = (double)now.tv_sec + (double)now.tv_nsec * 1e-9;\n'
+            '            if (s_vk.gpu_epoch == 0.0) s_vk.gpu_epoch = sec;\n'
+            '            if (sec - s_vk.gpu_epoch >= 1.0) {\n'
+            '                if (s_vk.gpu_samples)\n'
+            '                    VK_LOG("[GPU time] submissions=%u avg_ms=%.3f max_ms=%.3f\\\\n",\n'
+            '                           s_vk.gpu_samples, s_vk.gpu_sum_ms / s_vk.gpu_samples, s_vk.gpu_max_ms);\n'
+            '                s_vk.gpu_epoch = sec; s_vk.gpu_sum_ms = s_vk.gpu_max_ms = 0.0; s_vk.gpu_samples = 0;\n'
+            '            }\n'
+            '        }\n'
+            '    }\n'
+            '    return 0;\n'
+            '}'
+        ),
+        (
+            '        if (s_vk.present_pool)  pvkDestroyCommandPool(s_vk.device, s_vk.present_pool, NULL);\n'
+            '        pvkDestroyDevice(s_vk.device, NULL);',
+            '        if (s_vk.present_pool)  pvkDestroyCommandPool(s_vk.device, s_vk.present_pool, NULL);\n'
+            '        if (s_vk.gpu_query) pvkDestroyQueryPool(s_vk.device, s_vk.gpu_query, NULL);\n'
+            '        pvkDestroyDevice(s_vk.device, NULL);'
+        ),
+    ]
+    for old, new in replacements:
+        if old not in text:
+            raise SystemExit("ERROR: toolkit Vulkan GPU-timestamp patch context changed; refusing a partial patch")
+        text = text.replace(old, new, 1)
+    backend.write_text(text)
+    print(f"Patched Vulkan GPU timestamp queries: {backend}")
+else:
+    print("Vulkan GPU timestamp queries already present")
