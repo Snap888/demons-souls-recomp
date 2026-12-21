@@ -53,7 +53,20 @@ else
 fi
 cmake -S SDL2-$SDL_V -B build-sdl "${X[@]}" -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF ${SDL_X[@]+"${SDL_X[@]}"}
 ninja -C build-sdl install
-[ -z "${DES_SDL_ONLY:-}" ] || { echo "SDL2 $SDL_V for arm64-v8a in $OUT"; exit 0; }
+
+# Build the rootless AdrenoTools loader and its linker hooks for Android APKs.
+# Termux-on-device builds have no NDK sysroot; they retain the system Vulkan driver.
+if [ -z "$ON_DEVICE" ]; then
+  ADRENO_SRC="$SRC/libadrenotools"
+  if [ ! -f "$ADRENO_SRC/CMakeLists.txt" ]; then
+    git clone --depth 1 --recurse-submodules https://github.com/bylaws/libadrenotools.git "$ADRENO_SRC"
+  else
+    git -C "$ADRENO_SRC" submodule update --init --depth 1
+  fi
+  cmake -S "$ADRENO_SRC" -B build-adrenotools "${X[@]}" -DBUILD_SHARED_LIBS=ON -DGEN_INSTALL_TARGET=ON
+  ninja -C build-adrenotools install
+fi
+[ -z "${DES_SDL_ONLY:-}" ] || { echo "SDL2 + AdrenoTools (when NDK-built) for arm64-v8a in $OUT"; exit 0; }
 cmake -S glslang-$GLSLANG_V -B build-glslang "${X[@]}" -DENABLE_OPT=OFF -DGLSLANG_TESTS=OFF \
       -DENABLE_GLSLANG_BINARIES=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON
 ninja -C build-glslang install
