@@ -218,11 +218,14 @@ public class LauncherActivity extends Activity {
                     new String[] { "Shared", "Private" }, new String[] { "shared", "private" },
                     new String[] { "Keep the game in Android/data. Easier to manage with adb and Termux.",
                             "Copy the game into internal app storage. Requires free space roughly equal to the game size." }));
-            opts.add(new Opt("GPU driver", "DES_GPU_DRIVER",
-                    new String[] { "System", "Custom" }, new String[] { "system", "custom" },
-                    new String[] { "Use the Qualcomm driver supplied by Android.",
-                            "Use an imported AdrenoTools-compatible driver package. Requires app restart." }));
-            opts.get(opts.size() - 1).off[1] = !DriverManager.isRuntimeAvailable(ctx);
+            Opt gpu = new Opt("GPU driver", "DES_GPU_DRIVER",
+                    new String[] { "System", "Custom", "Import" }, new String[] { "system", "custom", "" },
+                    new String[] { "Use the Vulkan driver supplied by Android.",
+                            "Use the imported ARM64 Vulkan driver through AdrenoTools. Restart the app to activate it.",
+                            "Import or replace a driver from an AdrenoTools ZIP/ADPKG or a standalone ARM64 Vulkan .so." });
+            gpu.off[1] = !DriverManager.isRuntimeAvailable(ctx);
+            gpu.off[2] = !DriverManager.isRuntimeAvailable(ctx);
+            opts.add(gpu);
             Map<String, String> ini = readIni(new File(dir, "launcher.ini"));
             for (Opt o : opts) {
                 String v = ini.get(o.key);
@@ -255,19 +258,26 @@ public class LauncherActivity extends Activity {
 
         private void choose(Opt o, int i) {
             if (i < 0 || i >= o.labels.length || o.off[i]) return;
-            if ("DES_GPU_DRIVER".equals(o.key) && "custom".equals(o.values[i]) && !DriverManager.isRuntimeAvailable(LauncherActivity.this)) {
-                new android.app.AlertDialog.Builder(LauncherActivity.this)
-                        .setTitle("Custom drivers unavailable")
-                        .setMessage("This APK was built without AdrenoTools. Rebuild the APK with the Android NDK dependency workflow first.")
-                        .setPositiveButton("OK", null).show();
-                return;
-            }
-            if ("DES_GPU_DRIVER".equals(o.key) && "custom".equals(o.values[i]) && !DriverManager.isInstalled(LauncherActivity.this)) {
-                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                pick.addCategory(Intent.CATEGORY_OPENABLE);
-                pick.setType("application/zip");
-                startActivityForResult(pick, PICK_DRIVER);
-                return;
+            if ("DES_GPU_DRIVER".equals(o.key)) {
+                if (!DriverManager.isRuntimeAvailable(LauncherActivity.this)) {
+                    new android.app.AlertDialog.Builder(LauncherActivity.this)
+                            .setTitle("Custom drivers unavailable")
+                            .setMessage("This APK does not include the AdrenoTools runtime. Use System or install an APK built with AdrenoTools.")
+                            .setPositiveButton("OK", null).show();
+                    return;
+                }
+                if ("".equals(o.values[i]) || ("custom".equals(o.values[i]) && !DriverManager.isInstalled(LauncherActivity.this))) {
+                    Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    pick.addCategory(Intent.CATEGORY_OPENABLE);
+                    pick.setType("*/*");
+                    pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {
+                            "application/zip", "application/octet-stream", "application/x-sharedlib"
+                    });
+                    pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                    startActivityForResult(pick, PICK_DRIVER);
+                    return;
+                }
+                if ("custom".equals(o.values[i]) && !DriverManager.isInstalled(LauncherActivity.this)) return;
             }
             o.sel = i;
             save();
@@ -369,7 +379,7 @@ public class LauncherActivity extends Activity {
         private float para(Canvas c, String s, float x, float y, float w, float size, int color) {
             p.setTypeface(sans); p.setTextSize(size); p.setLetterSpacing(0f);
             StringBuilder line = new StringBuilder();
-            for (String word : s.split(" ")) {
+            for (String word : s.split("\\s+")) {
                 String t = line.length() == 0 ? word : line + " " + word;
                 if (p.measureText(t) > w && line.length() > 0) {
                     text(c, line.toString(), x, y, size, color, sans, 0f);
@@ -463,7 +473,10 @@ public class LauncherActivity extends Activity {
             c.drawRect(rx, hy - 0.55f * u, rx + rw, hy - 0.55f * u + Math.max(1f, u * 0.03f), p);
             if (focus < opts.size()) {
                 Opt o = opts.get(focus);
-                para(c, o.hints[o.sel], rx, hy + 0.5f * u, rw, 0.62f * u, INK);
+                String hint = o.hints[o.sel];
+                if ("DES_GPU_DRIVER".equals(o.key) && o.sel == 1 && DriverManager.isInstalled(getContext()))
+                    hint += " Selected: " + DriverManager.describe(getContext());
+                para(c, hint, rx, hy + 0.5f * u, rw, 0.62f * u, INK);
             } else {
                 StringBuilder s = new StringBuilder();
                 for (Opt o : opts) { if (s.length() > 0) s.append("  ·  "); s.append(o.title).append(": ").append(o.labels[o.sel]); }
