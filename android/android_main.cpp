@@ -91,29 +91,38 @@ void init_adrenotools(const std::string& internalPath) {
         fprintf(stderr, "[vulkan] driver selection: system\n");
         return;
     }
-    FILE* cfg = fopen((internalPath + "/driver_runtime.conf").c_str(), "r");
-    if (!cfg) { fprintf(stderr, "[vulkan] custom driver requested but driver_runtime.conf is missing; using system\n"); return; }
+    fprintf(stderr, "[vulkan] custom driver initialization: begin\n");
+    const std::string configPath = internalPath + "/driver_runtime.conf";
+    FILE* cfg = fopen(configPath.c_str(), "r");
+    if (!cfg) { fprintf(stderr, "[vulkan] cannot open %s: %s; using system\n", configPath.c_str(), strerror(errno)); return; }
     char hookDir[1024] = {}, driverDir[1024] = {}, driverName[256] = {};
     fgets(hookDir, sizeof hookDir, cfg); fgets(driverDir, sizeof driverDir, cfg); fgets(driverName, sizeof driverName, cfg); fclose(cfg);
     hookDir[strcspn(hookDir, "\r\n")] = 0;
     driverDir[strcspn(driverDir, "\r\n")] = 0;
     driverName[strcspn(driverName, "\r\n")] = 0;
     if (!*hookDir || !*driverDir || !*driverName || !exists(std::string(driverDir) + "/" + driverName)) {
-        fprintf(stderr, "[vulkan] custom driver package incomplete; using system\n"); return;
+        fprintf(stderr, "[vulkan] custom driver package incomplete (hook='%s', dir='%s', library='%s'); using system\n",
+                hookDir, driverDir, driverName); return;
     }
+    fprintf(stderr, "[vulkan] config ok: hookDir=%s driverDir=%s library=%s\n", hookDir, driverDir, driverName);
+    dlerror();
     void* tools = dlopen("libadrenotools.so", RTLD_NOW | RTLD_LOCAL);
-    if (!tools) { fprintf(stderr, "[vulkan] libadrenotools unavailable: %s\n", dlerror()); return; }
+    if (!tools) { const char* err = dlerror(); fprintf(stderr, "[vulkan] dlopen libadrenotools.so failed: %s\n", err ? err : "unknown"); return; }
+    fprintf(stderr, "[vulkan] libadrenotools.so handle=%p\n", tools);
     typedef void* (*open_vk_t)(int, int, const char*, const char*, const char*, const char*, const char*, void**);
+    dlerror();
     auto open_vk = (open_vk_t)dlsym(tools, "adrenotools_open_libvulkan");
-    if (!open_vk) { fprintf(stderr, "[vulkan] AdrenoTools entry point missing; using system\n"); return; }
+    const char* sym_error = dlerror();
+    if (sym_error || !open_vk) { fprintf(stderr, "[vulkan] dlsym adrenotools_open_libvulkan failed: %s\n", sym_error ? sym_error : "symbol is null"); return; }
+    fprintf(stderr, "[vulkan] AdrenoTools entry point resolved; opening custom Vulkan driver\n");
     const std::string temp = internalPath + "/cache/driver-tmp";
     const std::string redirect = internalPath + "/cache/driver-files";
     mkdirs(temp); mkdirs(redirect);
     void* mapping = nullptr;
     void* vk = open_vk(RTLD_NOW | RTLD_LOCAL, 1 /* ADRENOTOOLS_DRIVER_CUSTOM */, temp.c_str(),
                        hookDir, driverDir, driverName, redirect.c_str(), &mapping);
-    if (!vk) fprintf(stderr, "[vulkan] AdrenoTools failed to open custom driver; using system Vulkan\n");
-    else { g_adreno_vk_lib = vk; fprintf(stderr, "[vulkan] AdrenoTools custom driver initialized: %s\n", driverName); }
+    if (!vk) fprintf(stderr, "[vulkan] AdrenoTools returned null for '%s'; using system Vulkan\n", driverName);
+    else { g_adreno_vk_lib = vk; fprintf(stderr, "[vulkan] AdrenoTools custom driver initialized: %s handle=%p mapping=%p\n", driverName, vk, mapping); }
 }
 
 // des.ini: KEY=VALUE per line, applied before the defaults (which never overwrite what it set).
