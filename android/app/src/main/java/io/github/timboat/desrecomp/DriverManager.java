@@ -82,7 +82,7 @@ final class DriverManager {
             try (ZipInputStream zip = new ZipInputStream(raw)) {
                 byte[] buffer = new byte[128 * 1024];
                 for (ZipEntry e; (e = zip.getNextEntry()) != null;) {
-                    String name = e.getName().replace('\\\\', '/');
+                    String name = e.getName().replace('\\', '/');
                     if (name.startsWith("/") || name.equals("..") || name.contains("../") || !isSafeRelativePath(name))
                         throw new IOException("Unsafe path in driver archive: " + name);
                     File out = new File(tmp, name);
@@ -175,7 +175,7 @@ final class DriverManager {
         return true;
     }
     private static boolean isSafeFileName(String name) {
-        return name != null && !name.isEmpty() && !name.contains("/") && !name.contains("\\\\")
+        return name != null && !name.isEmpty() && !name.contains("/") && !name.contains("\\")
                 && !name.equals(".") && !name.equals("..");
     }
     private static String displayName(Context c, Uri uri) throws IOException {
@@ -243,7 +243,7 @@ final class DriverManager {
     private static String read(File f) throws IOException {
         StringBuilder b = new StringBuilder();
         try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"))) {
-            String line; while ((line = r.readLine()) != null) b.append(line).append('\\n');
+            String line; while ((line = r.readLine()) != null) b.append(line).append('\n');
         }
         return b.toString();
     }
