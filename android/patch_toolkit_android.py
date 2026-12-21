@@ -92,6 +92,8 @@ static void eng_texture_disk_cache_store(const char* path, const void* src, size
         decode = '''            rsx_texture_decode(g.tex_staging, tl->dst_row_bytes,
                                face + lv[m].offset, lv[m].w, lv[m].h, tl,
                                rsx_texture_argb_is_rgba());
+            if (mod_key && f == 0 && m == 0)
+                eng_texmod_dump(mod_key, mod_key0, location, offset, fmt, w, h, tl);
             g.be->texture_upload(g.be->user, handle, f, m, lv[m].w, lv[m].h,
                                  g.tex_staging, tl->dst_row_bytes, tl->rows);'''
         cached = r'''            const u32 rgba_order = (u32)rsx_texture_argb_is_rgba();
@@ -110,6 +112,8 @@ static void eng_texture_disk_cache_store(const char* path, const void* src, size
                 ((s_texture_disk_hits + s_texture_disk_misses) % 128u) == 0)
                 fprintf(stderr, "[texture cache] hits=%llu misses=%llu\n",
                         (unsigned long long)s_texture_disk_hits, (unsigned long long)s_texture_disk_misses);
+            if (mod_key && f == 0 && m == 0)
+                eng_texmod_dump(mod_key, mod_key0, location, offset, fmt, w, h, tl);
             g.be->texture_upload(g.be->user, handle, f, m, lv[m].w, lv[m].h,
                                  g.tex_staging, tl->dst_row_bytes, tl->rows);'''
         if text.count(decode) != 1:
