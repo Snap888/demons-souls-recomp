@@ -8,47 +8,122 @@ import android.view.WindowManager;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
+import java.io.FileWriter;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 import org.libsdl.app.SDL;
 import org.libsdl.app.SDLActivity;
 
-/** SDL's activity (it loads libSDL2.so and libmain.so and runs SDL_main, android/android_main.cpp, on its
- *  own thread) with the on-screen controls (TouchControls) laid over SDL's surface. */
+/** SDL activity with persistent launch diagnostics and on-screen controls. */
 public class DeSActivity extends SDLActivity {
-    /** Set once the game has been started in this process: it cannot be started again (LauncherActivity). */
     static volatile boolean sStarted;
+    private static final String DIAG_TAG = "DeSLaunch";
+    private static final Object DIAG_LOCK = new Object();
+    private static volatile boolean sCrashHandlerInstalled;
+    private String mOwnMain;
+
+    private static void trace(android.content.Context context, String message, Throwable error) {
+        StringBuilder line = new StringBuilder();
+        line.append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(new Date()))
+                .append(" ").append(message);
+        if (error != null) {
+            StringWriter sw = new StringWriter();
+            error.printStackTrace(new PrintWriter(sw));
+            line.append("\n").append(sw);
+        }
+        android.util.Log.e(DIAG_TAG, line.toString());
+        synchronized (DIAG_LOCK) {
+            File dir = context.getExternalFilesDir("logs");
+            if (dir == null) dir = new File(context.getFilesDir(), "logs");
+            if (!dir.isDirectory()) dir.mkdirs();
+            File file = new File(dir, "launch_diagnostics.txt");
+            try (FileWriter writer = new FileWriter(file, true)) {
+                writer.write(line.toString());
+                writer.write("\n");
+                writer.flush();
+            } catch (Exception writeError) {
+                android.util.Log.e(DIAG_TAG, "Cannot write launch diagnostics to " + file, writeError);
+            }
+        }
+    }
+
+    private void installCrashHandler() {
+        if (sCrashHandlerInstalled) return;
+        synchronized (DIAG_LOCK) {
+            if (sCrashHandlerInstalled) return;
+            final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+            Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+                trace(this, "UNCAUGHT JAVA EXCEPTION on thread " + thread.getName(), error);
+                if (previous != null) previous.uncaughtException(thread, error);
+            });
+            sCrashHandlerInstalled = true;
+        }
+    }
 
     @Override
     protected String[] getLibraries() {
         return new String[] { "SDL2", "main" };
     }
 
-    /** The shell APK's libmain.so in private storage (GameLibrary); null with a bundled one. */
-    private String mOwnMain;
-
     @Override
     public void loadLibraries() {
-        try { DriverManager.writeRuntimeConfig(this); }
-        catch (Exception e) { android.util.Log.w("DeS", "driver config: " + e.getMessage()); }
-        SDL.loadLibrary("SDL2", this);
-        if ("custom".equals(LauncherActivity.readIni(new File(getExternalFilesDir(null), "launcher.ini")).get("DES_GPU_DRIVER"))
-                && DriverManager.isInstalled(this)) {
-            try { System.loadLibrary("adrenotools"); }
-            catch (UnsatisfiedLinkError e) { android.util.Log.e("DeS", "AdrenoTools not packaged; using system Vulkan", e); }
+        trace(this, "loadLibraries: begin", null);
+        try {
+            DriverManager.writeRuntimeConfig(this);
+            trace(this, "driver runtime config written; customInstalled=" + DriverManager.isInstalled(this)
+                    + "; driver=" + DriverManager.describe(this), null);
+        } catch (Throwable e) {
+            trace(this, "driver runtime config FAILED", e);
+            if (e instanceof RuntimeException) throw (RuntimeException)e;
+            throw new RuntimeException(e);
         }
-        if (GameLibrary.isBundled(this)) {
-            System.loadLibrary("main");
-            return;
+
+        try {
+            trace(this, "loading SDL2", null);
+            SDL.loadLibrary("SDL2", this);
+            trace(this, "SDL2 loaded", null);
+
+            boolean custom = "custom".equals(LauncherActivity.readIni(
+                    new File(getExternalFilesDir(null), "launcher.ini")).get("DES_GPU_DRIVER"));
+            if (custom && DriverManager.isInstalled(this)) {
+                trace(this, "loading libadrenotools.so", null);
+                System.loadLibrary("adrenotools");
+                trace(this, "libadrenotools.so loaded", null);
+            } else {
+                trace(this, "AdrenoTools load skipped; selection=" + (custom ? "custom package unavailable" : "system"), null);
+            }
+
+            if (GameLibrary.isBundled(this)) {
+                trace(this, "loading bundled libmain.so", null);
+                System.loadLibrary("main");
+                trace(this, "bundled libmain.so loaded", null);
+                return;
+            }
+            trace(this, "installing private game library", null);
+            File dir = GameLibrary.install(this);
+            trace(this, "game library directory=" + dir.getAbsolutePath(), null);
+            File cxx = new File(dir, GameLibrary.CXX);
+            if (cxx.isFile()) {
+                trace(this, "loading " + cxx.getName(), null);
+                System.load(cxx.getPath());
+                trace(this, cxx.getName() + " loaded", null);
+            }
+            mOwnMain = new File(dir, GameLibrary.MAIN).getPath();
+            trace(this, "loading private libmain.so: " + mOwnMain, null);
+            System.load(mOwnMain);
+            trace(this, "private libmain.so loaded", null);
+        } catch (Throwable e) {
+            trace(this, "NATIVE LIBRARY LOAD FAILED", e);
+            if (e instanceof Error) throw (Error)e;
+            if (e instanceof RuntimeException) throw (RuntimeException)e;
+            throw new RuntimeException(e);
         }
-        File dir = GameLibrary.install(this);
-        // By path and before libmain.so, whose NEEDED entry then finds it already loaded.
-        File cxx = new File(dir, GameLibrary.CXX);
-        if (cxx.isFile()) System.load(cxx.getPath());
-        mOwnMain = new File(dir, GameLibrary.MAIN).getPath();
-        System.load(mOwnMain);
     }
 
-    /** SDL runs SDL_main from the file named here, by default the one in the APK. */
     @Override
     protected String getMainSharedObject() {
         return mOwnMain != null ? mOwnMain : super.getMainSharedObject();
@@ -57,17 +132,20 @@ public class DeSActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         sStarted = true;
+        installCrashHandler();
+        trace(this, "DeSActivity.onCreate: before SDL super.onCreate", null);
         super.onCreate(savedInstanceState);
-        // A game: the screen stays on while it is in front (no lock in the middle of a fight or a test run).
+        trace(this, "DeSActivity.onCreate: SDL super.onCreate returned; brokenLibraries=" + mBrokenLibraries
+                + "; layout=" + (mLayout != null), null);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (mLayout != null && !mBrokenLibraries) {
             mLayout.addView(new TouchControls(this),
                     new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            // Keep the FPS monitor visible even when a physical gamepad hides the touch controls.
             if (isFpsHudEnabled()) mLayout.addView(new FpsHud(this),
                     new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
         applyDisplayRate();
+        trace(this, "DeSActivity.onCreate: complete", null);
     }
 
     private boolean isFpsHudEnabled() {
@@ -82,20 +160,15 @@ public class DeSActivity extends SDLActivity {
                     line = line.trim();
                     if (line.startsWith("DES_FPS_HUD=")) enabled = !"0".equals(line.substring(12).trim());
                 }
-            } catch (Exception ignored) { }
+            } catch (Exception e) { trace(this, "Could not read " + name + " for FPS HUD", e); }
         }
         return enabled;
     }
 
-    /** The display mode of 120 Hz (same resolution) for this window only, when the panel has one: a 30 fps game
-     *  whose frame runs late is then on screen at the next 1/120 s instead of the next 1/60 s (a 40 ms frame at 41.7
-     *  ms, not 50; NOTES fix 222). DES_DISPLAY_HZ=<n> in files/des.ini or the launcher screen's launcher.ini asks for
-     *  another rate, 0 for the system's own choice. */
     private void applyDisplayRate() {
         float want = 120f;
         try {
             File dir = getExternalFilesDir(null);
-            // The launcher screen's file first, then des.ini, which wins (as android_main.cpp reads them).
             for (String name : new String[] { "launcher.ini", "des.ini" }) {
                 File ini = dir == null ? null : new File(dir, name);
                 if (ini == null || !ini.isFile()) continue;
@@ -107,7 +180,10 @@ public class DeSActivity extends SDLActivity {
                     }
                 }
             }
-        } catch (Exception e) { return; }
+        } catch (Exception e) {
+            trace(this, "Could not read display-rate setting", e);
+            return;
+        }
         if (want <= 0f) return;
         Display d = getWindowManager().getDefaultDisplay();
         Display.Mode cur = d.getMode(), best = null;
