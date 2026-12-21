@@ -6,10 +6,12 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.View;
 
 /** Lightweight in-game FPS monitor, independent of touch-control visibility. */
 final class FpsHud extends View {
+    private static final String TAG = "DeSFpsHud";
     private static native long nativePresentedFrames();
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -19,11 +21,23 @@ final class FpsHud extends View {
     private long lastSampleNs;
     private float fps;
     private boolean sampled;
+    private boolean nativeCounterAvailable;
 
     private final Runnable sampler = new Runnable() {
         @Override public void run() {
+            if (!nativeCounterAvailable) return;
             long now = System.nanoTime();
-            long frames = nativePresentedFrames();
+            final long frames;
+            try {
+                frames = nativePresentedFrames();
+            } catch (UnsatisfiedLinkError error) {
+                // The game library may have been built before the FPS JNI export was added.
+                // Never let an optional HUD crash the entire game.
+                nativeCounterAvailable = false;
+                Log.w(TAG, "Native FPS counter is unavailable; rebuild/install the updated libmain.so", error);
+                invalidate();
+                return;
+            }
             if (sampled && now > lastSampleNs && frames >= lastFrames) {
                 fps = (frames - lastFrames) * 1_000_000_000f / (now - lastSampleNs);
                 if (fps > 1000f) fps = 0f;
@@ -47,11 +61,19 @@ final class FpsHud extends View {
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        lastFrames = nativePresentedFrames();
-        lastSampleNs = System.nanoTime();
-        sampled = false;
-        handler.removeCallbacks(sampler);
-        handler.postDelayed(sampler, 500);
+        try {
+            lastFrames = nativePresentedFrames();
+            nativeCounterAvailable = true;
+            lastSampleNs = System.nanoTime();
+            sampled = false;
+            handler.removeCallbacks(sampler);
+            handler.postDelayed(sampler, 500);
+        } catch (UnsatisfiedLinkError error) {
+            nativeCounterAvailable = false;
+            sampled = false;
+            Log.w(TAG, "Native FPS counter is unavailable; rebuild/install the updated libmain.so", error);
+        }
+        invalidate();
     }
 
     @Override protected void onDetachedFromWindow() {
@@ -63,7 +85,7 @@ final class FpsHud extends View {
         super.onDraw(canvas);
         float d = getResources().getDisplayMetrics().density;
         String value = getResources().getString(R.string.fps_label) + "  " +
-                (sampled ? String.format(java.util.Locale.US, "%.1f", fps) : "--");
+                (nativeCounterAvailable && sampled ? String.format(java.util.Locale.US, "%.1f", fps) : "--");
         paint.setTextSize(14f * d);
         float width = paint.measureText(value) + 20f * d;
         float left = 14f * d, top = 58f * d, height = 30f * d;
