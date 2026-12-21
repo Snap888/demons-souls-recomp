@@ -30,6 +30,9 @@ fail() { echo "ERROR: $*" >&2; exit 1; }
 [ -f "$PREFIX/lib/libSDL2.so" ] || fail "no SDL2 for arm64 in $PREFIX: run android/build_deps.sh"
 [ -f "$DES_ROOT/port/.lifted" ] || fail "nothing lifted yet: $DES_LIFT_HINT"
 
+# Route the toolkit Vulkan backend through the AdrenoTools handle prepared by android_main.cpp.
+python3 "$here/patch_toolkit_android.py" "$DES_ROOT/deps/ps3recomp"
+
 # No -march, no AVX2, no LTO. -ffp-contract=off: arm64 would fuse a multiply and an add the game does
 # separately (the lifted PPU code has it already; this covers the SPU code and the runtime too).
 flags="-ffp-contract=off"
