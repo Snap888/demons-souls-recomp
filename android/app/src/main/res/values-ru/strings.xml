@@ -1,0 +1,14 @@
+<resources>
+    <string name="driver_importing_title">Импорт GPU-драйвера</string>
+    <string name="driver_importing_message">Проверка и установка выбранного Vulkan-драйвера…</string>
+    <string name="driver_import_failed">Не удалось импортировать драйвер</string>
+    <string name="driver_imported">Драйвер импортирован</string>
+    <string name="driver_imported_message">%1$s установлен. Перезапустите приложение, чтобы активировать его.</string>
+    <string name="driver_system">Системный</string>
+    <string name="driver_custom">Пользовательский</string>
+    <string name="driver_import">Импорт</string>
+    <string name="driver_system_hint">Использовать Vulkan-драйвер, предоставленный Android.</string>
+    <string name="driver_custom_hint">Использовать импортированный ARM64 Vulkan-драйвер через AdrenoTools. Требуется перезапуск приложения.</string>
+    <string name="driver_import_hint">Импортировать или заменить драйвер из ZIP/ADPKG AdrenoTools либо отдельного ARM64 Vulkan-файла .so.</string>
+    <string name="fps_label">FPS</string>
+</resources>
