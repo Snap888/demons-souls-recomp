@@ -266,7 +266,7 @@ public class LauncherActivity extends Activity {
             save();
             invalidate();
             new android.app.AlertDialog.Builder(LauncherActivity.this)
-                    .setTitle("Driver imported").setMessage("Turnip is installed. Close and reopen the game to activate it.")
+                    .setTitle("Driver imported").setMessage("Custom driver is installed. Close and reopen the game to activate it.")
                     .setPositiveButton("OK", null).show();
         }
 
