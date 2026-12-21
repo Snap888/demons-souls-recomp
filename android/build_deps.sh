@@ -63,7 +63,7 @@ if [ -z "$ON_DEVICE" ]; then
   else
     git -C "$ADRENO_SRC" submodule update --init --depth 1
   fi
-  cmake -S "$ADRENO_SRC" -B build-adrenotools "${X[@]}" -DBUILD_SHARED_LIBS=ON -DGEN_INSTALL_TARGET=ON
+  cmake -S "$ADRENO_SRC" -B build-adrenotools "${X[@]}" -DBUILD_SHARED_LIBS=ON -DGEN_INSTALL_TARGET=ON -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384"
   ninja -C build-adrenotools install
 fi
 [ -z "${DES_SDL_ONLY:-}" ] || { echo "SDL2 + AdrenoTools (when NDK-built) for arm64-v8a in $OUT"; exit 0; }
