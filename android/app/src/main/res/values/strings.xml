@@ -1,3 +1,15 @@
 <resources>
     <string name="app_name">Demon\'s Souls (ps3recomp)</string>
+    <string name="driver_importing_title">Importing GPU driver</string>
+    <string name="driver_importing_message">Validating and installing the selected Vulkan driver…</string>
+    <string name="driver_import_failed">Driver import failed</string>
+    <string name="driver_imported">Driver imported</string>
+    <string name="driver_imported_message">%1$s is installed. Restart the app to activate it.</string>
+    <string name="driver_system">System</string>
+    <string name="driver_custom">Custom</string>
+    <string name="driver_import">Import</string>
+    <string name="driver_system_hint">Use the Vulkan driver supplied by Android.</string>
+    <string name="driver_custom_hint">Use the imported ARM64 Vulkan driver through AdrenoTools. Restart the app to activate it.</string>
+    <string name="driver_import_hint">Import or replace a driver from an AdrenoTools ZIP/ADPKG or a standalone ARM64 Vulkan .so.</string>
+    <string name="fps_label">FPS</string>
 </resources>
