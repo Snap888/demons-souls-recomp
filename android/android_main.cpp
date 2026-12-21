@@ -210,7 +210,7 @@ void* cpu_profile_thread(void*) {
         const int64_t cpu = (cpu1.tv_sec-cpu0.tv_sec)*1000000000ll + cpu1.tv_nsec-cpu0.tv_nsec;
         const unsigned frames1 = ppu_boot_frames_presented();
         const unsigned frames = frames1 - frames0;
-        if (wall > 0) fprintf(stderr, "[profile] fps=%.1f cpu_load=%.1f%% cpu_ms_per_frame=%.2f frames=%u\\n",
+        if (wall > 0) fprintf(stderr, "[profile] fps=%.1f cpu_load=%.1f%% cpu_ms_per_frame=%.2f frames=%u\n",
                 frames * 1e9 / (double)wall, cpu * 100.0 / (double)wall,
                 frames ? cpu / (double)frames / 1e6 : 0.0, frames);
         wall0 = wall1; cpu0 = cpu1; frames0 = frames1;
