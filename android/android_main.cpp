@@ -40,6 +40,7 @@
 
 #include <string>
 #include <vector>
+#include <algorithm>
 
 int ds_boot_main(int argc, char** argv);
 extern "C" unsigned ppu_boot_frames_presented(void);   // boot_main.cpp: frames shown at a guest flip
@@ -195,8 +196,77 @@ void vulkan_probe() {
     if (!g_adreno_vk_lib) dlclose(lib);
 }
 
+struct ThreadCpuSample {
+    pid_t tid;
+    unsigned long long ticks;
+    char name[32];
+};
+
+static int read_thread_cpu(pid_t tid, ThreadCpuSample* out) {
+    char path[128], line[4096];
+    snprintf(path, sizeof path, "/proc/self/task/%d/stat", tid);
+    FILE* f = fopen(path, "r");
+    if (!f) return 0;
+    if (!fgets(line, sizeof line, f)) { fclose(f); return 0; }
+    fclose(f);
+    char* p = strrchr(line, ')');
+    if (!p || p[1] != ' ') return 0;
+    p += 2; /* field 3 (state); utime/stime are fields 14/15 */
+    char* save = nullptr;
+    char* token = strtok_r(p, " ", &save);
+    unsigned field = 3;
+    unsigned long long utime = 0, stime = 0;
+    while (token) {
+        if (field == 14) utime = strtoull(token, nullptr, 10);
+        if (field == 15) { stime = strtoull(token, nullptr, 10); break; }
+        token = strtok_r(nullptr, " ", &save);
+        field++;
+    }
+    if (field < 15) return 0;
+    snprintf(path, sizeof path, "/proc/self/task/%d/comm", tid);
+    f = fopen(path, "r");
+    out->name[0] = 0;
+    if (f) { if (fgets(out->name, sizeof out->name, f)) out->name[strcspn(out->name, "\r\n")] = 0; fclose(f); }
+    out->tid = tid;
+    out->ticks = utime + stime;
+    return 1;
+}
+
+static void report_thread_cpu(std::vector<ThreadCpuSample>& previous) {
+    DIR* d = opendir("/proc/self/task");
+    if (!d) return;
+    std::vector<ThreadCpuSample> current;
+    for (struct dirent* e; (e = readdir(d)); ) {
+        if (e->d_name[0] < '0' || e->d_name[0] > '9') continue;
+        pid_t tid = (pid_t)strtol(e->d_name, nullptr, 10);
+        ThreadCpuSample s{};
+        if (read_thread_cpu(tid, &s)) current.push_back(s);
+    }
+    closedir(d);
+    const long hz = sysconf(_SC_CLK_TCK);
+    if (hz <= 0) return;
+    struct Delta { pid_t tid; double ms; char name[32]; };
+    std::vector<Delta> delta;
+    for (const auto& now : current) {
+        for (const auto& old : previous) if (old.tid == now.tid && now.ticks >= old.ticks) {
+            Delta x{}; x.tid = now.tid;
+            x.ms = (now.ticks - old.ticks) * 1000.0 / hz;
+            snprintf(x.name, sizeof x.name, "%s", now.name);
+            delta.push_back(x);
+            break;
+        }
+    }
+    std::sort(delta.begin(), delta.end(), [](const Delta& a, const Delta& b) { return a.ms > b.ms; });
+    for (size_t i = 0; i < delta.size() && i < 6; ++i)
+        fprintf(stderr, "[ppu profile] tid=%d name=%s cpu_ms=%.1f\n",
+                delta[i].tid, delta[i].name, delta[i].ms);
+    previous.swap(current);
+}
+
 // Process CPU time per presented frame; separates CPU saturation from a GPU-bound frame.
 void* cpu_profile_thread(void*) {
+    pthread_setname_np(pthread_self(), "des_cpu_prof");
+    std::vector<ThreadCpuSample> previous;
     struct timespec wall0{}, cpu0{};
     clock_gettime(CLOCK_MONOTONIC, &wall0);
     clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &cpu0);
@@ -213,6 +283,7 @@ void* cpu_profile_thread(void*) {
         if (wall > 0) fprintf(stderr, "[profile] fps=%.1f cpu_load=%.1f%% cpu_ms_per_frame=%.2f frames=%u\n",
                 frames * 1e9 / (double)wall, cpu * 100.0 / (double)wall,
                 frames ? cpu / (double)frames / 1e6 : 0.0, frames);
+        report_thread_cpu(previous);
         wall0 = wall1; cpu0 = cpu1; frames0 = frames1;
     }
     return nullptr;
