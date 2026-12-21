@@ -37,6 +37,11 @@ jobs:
           java-version: "17"
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+      - name: Validate Android toolkit patches
+        run: |
+          python3 -m py_compile android/patch_toolkit_android.py
+          git clone --depth 1 https://github.com/sp00nznet/ps3recomp.git "$RUNNER_TEMP/ps3recomp"
+          python3 android/patch_toolkit_android.py "$RUNNER_TEMP/ps3recomp"
       - name: Install Ninja
         run: |
           sudo apt-get update
