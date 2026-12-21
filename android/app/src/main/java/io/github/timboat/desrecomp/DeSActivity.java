@@ -28,9 +28,19 @@ public class DeSActivity extends SDLActivity {
 
     @Override
     public void loadLibraries() {
-        if (GameLibrary.isBundled(this)) { super.loadLibraries(); return; }
-        File dir = GameLibrary.install(this);
+        try { DriverManager.writeRuntimeConfig(this); }
+        catch (Exception e) { android.util.Log.w("DeS", "driver config: " + e.getMessage()); }
         SDL.loadLibrary("SDL2", this);
+        if ("custom".equals(LauncherActivity.readIni(new File(getExternalFilesDir(null), "launcher.ini")).get("DES_GPU_DRIVER"))
+                && DriverManager.isInstalled(this)) {
+            try { System.loadLibrary("adrenotools"); }
+            catch (UnsatisfiedLinkError e) { android.util.Log.e("DeS", "AdrenoTools not packaged; using system Vulkan", e); }
+        }
+        if (GameLibrary.isBundled(this)) {
+            System.loadLibrary("main");
+            return;
+        }
+        File dir = GameLibrary.install(this);
         // By path and before libmain.so, whose NEEDED entry then finds it already loaded.
         File cxx = new File(dir, GameLibrary.CXX);
         if (cxx.isFile()) System.load(cxx.getPath());
