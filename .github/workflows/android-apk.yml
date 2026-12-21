@@ -23,9 +23,9 @@ jobs:
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_NDK: /usr/local/lib/android/sdk/ndk/28.2.13676358
-      DES_ANDROID_PREFIX: ${{ runner.temp }}/android-prefix-arm64
-      DES_ANDROID_SRC: ${{ runner.temp }}/android-src
-      GRADLE_USER_HOME: ${{ runner.temp }}/gradle
+      DES_ANDROID_PREFIX: /home/runner/work/_temp/android-prefix-arm64
+      DES_ANDROID_SRC: /home/runner/work/_temp/android-src
+      GRADLE_USER_HOME: /home/runner/work/_temp/gradle
 
     steps:
       - name: Checkout
@@ -50,14 +50,14 @@ jobs:
       - name: Cache Gradle
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/gradle
-          key: gradle-8.9-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          path: /home/runner/work/_temp/gradle
+          key: gradle-8.9-android-gradle-8.9-v1
           restore-keys: gradle-8.9-
       - name: Cache SDL2 Android library
         id: sdl-cache
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/android-prefix-arm64
+          path: /home/runner/work/_temp/android-prefix-arm64
           key: sdl2-2.30.12-api29-arm64-v1
       - name: Build SDL2 for Android
         if: steps.sdl-cache.outputs.cache-hit != 'true'
