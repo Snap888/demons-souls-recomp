@@ -469,6 +469,7 @@ extern "C" __attribute__((visibility("default"))) int SDL_main(int, char**) {
     def("RSX_VK_ASYNC_SHADERS", "1");
     def("PS3RECOMP_SPIRV_CACHE", (D + "/cache/spirv").c_str());
     def("PS3RECOMP_TEXTURE_CACHE", (D + "/cache/textures/v1").c_str());
+    def("PS3RECOMP_VK_FPS", "1");  // guest/display frame pacing, avg/p95/max host present-call time
     mkdirs((D + "/cache/textures/v1").c_str());
     // The SPU command dispatcher (NOTES fixes 145, 150).
     def("DES_DISPQ_BATCH", "1");
