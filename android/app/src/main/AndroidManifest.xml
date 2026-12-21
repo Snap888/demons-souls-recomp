@@ -17,7 +17,7 @@
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:hasFragileUserData="true"
-        android:extractNativeLibs="false"
+        android:extractNativeLibs="true"
         android:isGame="true"
         android:appCategory="game"
         android:theme="@style/AppTheme"
