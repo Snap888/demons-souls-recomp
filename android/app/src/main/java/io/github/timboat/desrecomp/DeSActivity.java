@@ -60,9 +60,13 @@ public class DeSActivity extends SDLActivity {
         super.onCreate(savedInstanceState);
         // A game: the screen stays on while it is in front (no lock in the middle of a fight or a test run).
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (mLayout != null && !mBrokenLibraries)
+        if (mLayout != null && !mBrokenLibraries) {
             mLayout.addView(new TouchControls(this),
                     new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            // Keep the FPS monitor visible even when a physical gamepad hides the touch controls.
+            mLayout.addView(new FpsHud(this),
+                    new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
         applyDisplayRate();
     }
 
